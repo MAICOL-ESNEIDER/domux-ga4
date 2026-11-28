@@ -9,6 +9,11 @@ plugins {
 
 if (file("google-services.json").isFile) {
     apply(plugin = "com.google.gms.google-services")
+    // La versión de pruebas tiene otro identificador (ver buildTypes) que Firebase no conoce:
+    // se arma sin avisos al celular, igual que cuando no hay google-services.json.
+    tasks.configureEach {
+        if (name.startsWith("process") && name.endsWith("DebugGoogleServices")) enabled = false
+    }
 }
 
 val localProperties = Properties().apply {
@@ -60,6 +65,13 @@ android {
     }
 
     buildTypes {
+        // La versión de pruebas (Android Studio o el armado de GitHub) se instala como otra app,
+        // «DOMUX pruebas». Así nunca choca con la app firmada que se descarga del QR: Android no deja
+        // instalar una app encima de otra con el mismo identificador y distinta firma.
+        debug {
+            applicationIdSuffix = ".pruebas"
+            versionNameSuffix = "-pruebas"
+        }
         release {
             if (llaveDeFirma != null) signingConfig = signingConfigs.getByName("domux")
             isMinifyEnabled = false
