@@ -1,4 +1,4 @@
-"""La descarga directa de la app en /descargar (la dirección del QR del póster)."""
+"""La página /descargar (la dirección del QR del póster) y el archivo de la app en /descargar/domux.apk."""
 
 import os
 import unittest
@@ -24,9 +24,19 @@ class AppDownloadTests(unittest.TestCase):
         if os.path.exists(app_download._cache_path):
             os.remove(app_download._cache_path)
 
+    def test_la_pagina_empieza_la_descarga_y_explica_como_instalar(self):
+        response = self.client.get("/descargar")
+        self.assertEqual(response.status_code, 200)
+        html = response.get_data(as_text=True)
+        self.assertIn('http-equiv="refresh" content="2;url=/descargar/domux.apk"', html)
+        self.assertIn('href="/descargar/domux.apk"', html)
+        # Lo que más falla al instalar: una versión anterior, el permiso y el aviso de Play Protect.
+        for texto in ("desinstálalo primero", "apps desconocidas", "Instalar de todas formas", "Android 7.0"):
+            self.assertIn(texto, html)
+
     def test_entrega_la_apk_como_app_android(self):
         with mock.patch.object(app_download, "_download", return_value=FAKE_APK):
-            response = self.client.get("/descargar")
+            response = self.client.get("/descargar/domux.apk")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.mimetype, "application/vnd.android.package-archive")
         self.assertIn("domux.apk", response.headers["Content-Disposition"])
@@ -36,7 +46,7 @@ class AppDownloadTests(unittest.TestCase):
     def test_si_github_falla_y_no_hay_copia_manda_a_github(self):
         with mock.patch.object(app_download, "_download", side_effect=OSError("sin red")):
             with self.assertLogs("services.app_download", level="ERROR"):
-                response = self.client.get("/descargar")
+                response = self.client.get("/descargar/domux.apk")
         self.assertEqual(response.status_code, 302)
         self.assertIn("github.com", response.headers["Location"])
 

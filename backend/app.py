@@ -2,7 +2,7 @@ import logging
 import os
 
 from dotenv import load_dotenv
-from flask import Flask, redirect, render_template, request, send_file
+from flask import Flask, redirect, render_template, request, send_file, url_for
 from flask_cors import CORS
 from flask_migrate import stamp, upgrade
 from sqlalchemy import inspect
@@ -354,10 +354,19 @@ def create_app():
         return render_template("web/landing.html")
 
     @app.get("/descargar")
-    def download_app():
-        """Descarga directa de la app Android (la dirección del QR del póster).
+    def download_page():
+        """La página de la app Android (la dirección del QR del póster).
 
-        La entrega este mismo servidor, como app Android y con su tamaño, para que el celular la
+        Empieza la descarga sola y explica cómo instalarla y qué hacer si Android pone problemas
+        (una versión anterior instalada, el permiso de apps desconocidas o el aviso de Play Protect).
+        """
+        return render_template("web/download.html", apk_url=url_for("download_app"))
+
+    @app.get("/descargar/domux.apk")
+    def download_app():
+        """El archivo de la app Android.
+
+        Lo entrega este mismo servidor, como app Android y con su tamaño, para que el celular la
         instale sin problemas aunque se abra desde el navegador del lector de QR.
         """
         from services.app_download import APK_MIME, APK_SOURCE_URL, cached_apk

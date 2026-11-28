@@ -18,6 +18,10 @@ administración.
 
 ### Añadido
 
+**Descarga e instalación de la app sin tropiezos**
+- La dirección del QR del póster (`/descargar`) ahora es una página: la descarga empieza sola y explica, en pocos pasos, cómo instalar la app y qué hacer con los avisos de Android (versión anterior instalada, permiso de apps desconocidas, aviso de Google Play Protect, descarga incompleta o enlace abierto dentro de otra app). El archivo queda en `/descargar/domux.apk`.
+- La versión de pruebas (la que arma Android Studio o GitHub sin firmar) se instala como otra app, «DOMUX pruebas». Antes tenía el mismo identificador que la app firmada y Android no dejaba instalar una encima de la otra («el paquete entra en conflicto con un paquete existente»). Quien ya tenga instalada una versión de pruebas vieja debe desinstalarla una vez.
+
 **Toda acción se ve como botón**
 - En la app, las acciones que eran texto azul (en tarjetas, listas y ventanas) ahora son botones con borde, en todos los roles: administración, portería y residentes (propietarios y arrendatarios). El botón lleno sigue siendo la acción principal de cada pantalla. Las filas con varios botones bajan de renglón cuando no caben.
 - En la web, «Volver a la lista», abrir y descargar adjuntos, «Ver la visita», «Ver todos» y los accesos de la página de descargas también son botones.

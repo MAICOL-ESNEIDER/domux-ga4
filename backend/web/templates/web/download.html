@@ -1,0 +1,36 @@
+{% extends "web/base.html" %}
+{% from "web/_macros.html" import unit_hero %}
+{% set page_title = "Descargar la app" %}
+{% set wide_card = true %}
+{% set dark_only = true %}
+
+{# La descarga empieza sola a los 2 segundos; el botón queda por si el navegador no la inicia. #}
+{% block head_extra %}<meta http-equiv="refresh" content="2;url={{ apk_url }}">{% endblock %}
+
+{% block content %}
+{{ unit_hero() }}
+
+<h1>Descargar DOMUX para Android</h1>
+<p class="lead">La descarga empieza sola en unos segundos. Si no empieza, toca el botón.</p>
+<div class="button-row">
+  <a class="btn" href="{{ apk_url }}" download="domux.apk">Descargar la app (unos 12 MB)</a>
+</div>
+<p class="small muted">Funciona en celulares con Android 7.0 o más reciente. No funciona en iPhone.</p>
+
+<h2>Cómo instalarla</h2>
+<ol class="steps">
+  <li><strong>Si ya tenías DOMUX instalado</strong> (una versión de pruebas o de otro computador), desinstálalo primero: mantén presionado el ícono y elige «Desinstalar». Si no, Android dice que «el paquete entra en conflicto con un paquete existente».</li>
+  <li><strong>Abre el archivo</strong> <code>domux.apk</code> desde la notificación de descarga o desde la carpeta Descargas.</li>
+  <li><strong>Si pide permiso para instalar apps desconocidas</strong>, actívalo para el navegador (por ejemplo, Chrome) y vuelve atrás para instalar.</li>
+  <li><strong>Si Google Play Protect muestra un aviso</strong>, toca «Más detalles» y luego «Instalar de todas formas». Sale porque la app todavía no está en la tienda de Google.</li>
+</ol>
+
+<h2>Si algo falla</h2>
+<ul>
+  <li><strong>«Error al analizar el paquete»:</strong> la descarga quedó incompleta. Borra el archivo y descárgalo otra vez con buena señal. Debe pesar unos 12 MB.</li>
+  <li><strong>No pasa nada al tocar el botón:</strong> abriste el enlace dentro de otra app (WhatsApp, Instagram o el lector de QR). Toca los tres puntos y elige «Abrir en Chrome».</li>
+  <li><strong>La descarga no avanza:</strong> espera unos segundos y vuelve a tocar el botón; el servidor puede estar despertando.</li>
+</ul>
+
+<p class="small muted"><a href="/">Volver a la página de DOMUX</a></p>
+{% endblock %}
