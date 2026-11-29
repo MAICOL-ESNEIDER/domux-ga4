@@ -1,11 +1,23 @@
 {% extends "web/base.html" %}
 {% from "web/_macros.html" import unit_hero, legal_links %}
 {% set page_title = "Iniciar sesión" %}
+{# Pantalla completa: a la izquierda DOMUX y a la derecha el formulario. #}
+{% set full_page = true %}
+
+{# El logo de DOMUX va en el panel de la izquierda (en el celular, arriba del formulario). #}
+{% block public_header %}{% endblock %}
+{% block public_footer %}{% endblock %}
 
 {% block content %}
-{{ unit_hero() }}
+<div class="login-split">
+<section class="login-side" aria-labelledby="titulo-login">
+<a class="lp-brand login-mobile-brand" href="{{ url_for('root') }}" aria-label="DOMUX, inicio">
+  <img src="{{ url_for('web.static', filename='img/domux-logo-96.png') }}" alt="" width="36" height="36"><span>DOMUX</span>
+</a>
+<div class="login-card">
+{{ unit_hero(subtitle="") }}
 
-<h1>Iniciar sesión</h1>
+<h1 id="titulo-login">Iniciar sesión</h1>
 <p class="lead">Esta página es solo para la administración del conjunto.</p>
 
 {% if error %}
@@ -56,7 +68,12 @@
   </div>
   <div class="field">
     <label for="password">Contraseña</label>
-    <input type="password" id="password" name="password" autocomplete="current-password" required{% if email %} autofocus{% endif %}>
+    <div class="pw-wrap">
+      <input type="password" id="password" name="password" autocomplete="current-password" required{% if email %} autofocus{% endif %}>
+      <button type="button" class="pw-toggle" data-toggle-password aria-pressed="false" aria-label="Mostrar la contraseña">
+        <span class="icon-show">{{ icon("eye") }}</span><span class="icon-hide">{{ icon("eye-off") }}</span>
+      </button>
+    </div>
   </div>
 
   <div class="remember" data-campo-recordar hidden>
@@ -73,7 +90,24 @@
 
 <p class="small muted mt-1">
   ¿Eres residente o guardia? Usa la app DOMUX en tu celular o en la tablet de portería.
+  <a href="{{ url_for('download_page') }}">Descargar la app</a>
 </p>
-
+</div>
 {{ legal_links() }}
+</section>
+
+<aside class="login-brand" aria-label="Sobre DOMUX">
+  <span class="login-blob" aria-hidden="true"></span>
+  <a class="lp-brand" href="{{ url_for('root') }}" aria-label="DOMUX, inicio">
+    <img src="{{ url_for('web.static', filename='img/domux-logo-96.png') }}" alt="" width="36" height="36"><span>DOMUX</span>
+  </a>
+  <h2>La administración de tu conjunto, siempre a la mano</h2>
+  <ul>
+    <li><span class="benefit-icon">{{ icon("chat") }}</span><span><strong>Solicitudes a tiempo</strong>PQRS con plazos y alertas.</span></li>
+    <li><span class="benefit-icon">{{ icon("package") }}</span><span><strong>Portería sin cuadernos</strong>Paquetes y visitas con constancia.</span></li>
+    <li><span class="benefit-icon">{{ icon("megaphone") }}</span><span><strong>Comunicados y reservas</strong>Todo el conjunto informado.</span></li>
+  </ul>
+  <div class="phone login-phone" aria-hidden="true"><div class="phone-screen"><img src="{{ url_for('web.static', filename='img/app-admin.webp') }}" alt="" width="411" height="891" loading="lazy" decoding="async"></div></div>
+</aside>
+</div>
 {% endblock %}

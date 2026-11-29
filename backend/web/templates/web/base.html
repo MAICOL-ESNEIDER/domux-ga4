@@ -12,6 +12,8 @@
   {# Pone la apariencia y el tamaño del texto que esta persona eligió, antes de dibujar la página (sin parpadeo). #}
   <script src="{{ url_for('web.static', filename='preferencias-inicio.js') }}"></script>
   <script src="{{ url_for('web.static', filename='domux.js') }}" defer></script>
+  {% if full_page %}<link rel="stylesheet" href="{{ url_for('web.static', filename='publico.css') }}">
+  <script src="{{ url_for('web.static', filename='publico.js') }}" defer></script>{% endif %}
   {% block head_extra %}{% endblock %}
 </head>
 <body>
@@ -94,14 +96,21 @@
     {% if recordar_cuenta %}<div hidden data-recordar-cuenta data-correo="{{ recordar_cuenta.correo }}" data-nombre="{{ recordar_cuenta.nombre }}"></div>{% endif %}
 {% else %}
 {# Sin sesión: el logo y el nombre de DOMUX quedan siempre en la esquina y llevan a la presentación. #}
+{% block public_header %}
 <header class="public-bar">
   <a class="public-brand" href="{{ url_for('root') }}">
     <img src="{{ url_for('web.static', filename='img/domux-logo-96.png') }}" alt="" width="36" height="36">
     <span><strong>DOMUX</strong><small>Administración de conjuntos residenciales</small></span>
   </a>
 </header>
+{% endblock %}
+{# «full_page»: la página usa todo el ancho (presentación, inicio de sesión y descarga) y no la tarjeta angosta. #}
+{% if full_page %}
+<main id="contenido" class="page-full" tabindex="-1">
+{% else %}
 <main id="contenido" class="auth-wrap" tabindex="-1">
   <div class="auth-card card{% if wide_card %} auth-card-wide{% endif %}">
+{% endif %}
 {% endif %}
       {# Los avisos llevan su ícono (acierto, error o información) además del color, como en la app. #}
       {% for category, message in get_flashed_messages(with_categories=true) %}
@@ -121,8 +130,13 @@
   </div>
 </div>
 {% else %}
+{% if full_page %}
+</main>
+{% block public_footer %}<footer class="pf-simple">{{ legal_links() }}</footer>{% endblock %}
+{% else %}
   </div>
 </main>
+{% endif %}
 {% endif %}
 </body>
 </html>

@@ -28,7 +28,9 @@ class AppDownloadTests(unittest.TestCase):
         response = self.client.get("/descargar")
         self.assertEqual(response.status_code, 200)
         html = response.get_data(as_text=True)
-        self.assertIn('http-equiv="refresh" content="2;url=/descargar/domux.apk"', html)
+        # La descarga automática la hace publico.js; la etiqueta de refresco queda de respaldo para quien no tiene JavaScript.
+        self.assertIn('data-descarga-automatica="/descargar/domux.apk"', html)
+        self.assertIn('<noscript><meta http-equiv="refresh" content="2;url=/descargar/domux.apk"></noscript>', html)
         self.assertIn('href="/descargar/domux.apk"', html)
         # Lo que más falla al instalar: una versión anterior, el permiso y el aviso de Play Protect.
         for texto in ("desinstálalo primero", "apps desconocidas", "Instalar de todas formas", "Android 7.0"):

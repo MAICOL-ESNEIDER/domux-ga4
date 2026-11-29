@@ -284,6 +284,10 @@ administración.
 - App, residente: «Mi hogar» y la ficha del apartamento del administrador se dividen en pestañas (Resumen, Integrantes, Mascotas, Vehículos); las reservas muestran un resumen y los detalles y acciones se abren al tocar; el inicio tiene «Ver mis visitas» y «Ver mis paquetes».
 - App, administrador: en Usuarios, las acciones poco usadas pasan al menú «Más acciones»; en Estructura las pestañas bajan de renglón en vez de esconderse.
 - Web: migas de pan (Inicio › página), logo más liviano (de 57 KB a 12 KB), descripción de la página para buscadores, tabla de documentos que se apila en el celular y enlaces y botones de al menos 40 px. Elementos táctiles chicos: de 318 a 17 en PC y de 355 a 10 en celular.
+- Web, página de inicio nueva: portada con la app dentro de celulares (capturas reales), botones de «Descargar la app» y «Entrar a la administración» los dos resaltados, selector de rol (residente, portería, administración) que cambia la pantalla, funciones, «cómo funciona» en tres pasos, QR de descarga y pie de página normal con los textos legales. Respeta la opción de reducir movimiento.
+- Web, inicio de sesión en dos columnas (DOMUX a la izquierda, formulario a la derecha), con menos títulos repetidos y el ojito para ver la contraseña. Los enlaces legales ahora son texto sencillo en el pie.
+- Web, página de descarga de la app rediseñada: anillo de progreso, pasos de instalación en tarjetas y ayuda que se abre al tocar. La descarga automática ahora la hace JavaScript (con respaldo sin JavaScript), porque la etiqueta de refresco fallaba la revisión de accesibilidad.
+- Corregido: dos colores del tema oscuro se referenciaban a sí mismos y el resaltado de los botones de borde no se veía.
 
 
 - Se quitaron de la app y la web los avisos que decían que algo llegaría «en la versión completa» o que era «de demostración». En los textos legales, el aviso del principio ahora dice que lo preparó el equipo de DOMUX, que no es asesoría legal y que la unidad debe revisarlo con su asesor jurídico.- El Excel se maneja solo en la web de administración; la app no guarda archivos en el celular.

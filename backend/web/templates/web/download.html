@@ -1,36 +1,65 @@
 {% extends "web/base.html" %}
-{% from "web/_macros.html" import unit_hero %}
 {% set page_title = "Descargar la app" %}
-{% set wide_card = true %}
+{% set full_page = true %}
 {% set dark_only = true %}
 
-{# La descarga empieza sola a los 2 segundos; el botón queda por si el navegador no la inicia. #}
-{% block head_extra %}<meta http-equiv="refresh" content="2;url={{ apk_url }}">{% endblock %}
+{# La descarga empieza sola a los 2 segundos (publico.js; sin JavaScript, la etiqueta de respaldo); el botón queda por si el navegador no la inicia. #}
+{% block head_extra %}<noscript><meta http-equiv="refresh" content="2;url={{ apk_url }}"></noscript>{% endblock %}
 
 {% block content %}
-{{ unit_hero() }}
+<div class="narrow">
+  <section class="dl-hero" aria-labelledby="titulo-descarga" data-descarga-automatica="{{ apk_url }}">
+    <div class="dl-ring" aria-hidden="true">
+      <svg class="ring" viewBox="0 0 120 120"><circle class="ring-bg" cx="60" cy="60" r="52"/><circle class="ring-fg" cx="60" cy="60" r="52"/></svg>
+      {{ icon("download") }}
+    </div>
+    <h1 id="titulo-descarga">Descargando DOMUX para Android</h1>
+    <p class="lead">La descarga empieza sola en unos segundos. Si no empieza, toca el botón.</p>
+    <a class="cta cta-download" href="{{ apk_url }}" download="domux.apk">
+      <span class="cta-icon">{{ icon("download") }}</span>
+      <span class="cta-text"><strong>Descargar la app</strong><small>Unos 12 MB</small></span>
+    </a>
+    <p class="small muted">Funciona en celulares con Android 7.0 o más reciente. No funciona en iPhone.</p>
+  </section>
 
-<h1>Descargar DOMUX para Android</h1>
-<p class="lead">La descarga empieza sola en unos segundos. Si no empieza, toca el botón.</p>
-<div class="button-row">
-  <a class="btn" href="{{ apk_url }}" download="domux.apk">Descargar la app (unos 12 MB)</a>
+  <section class="dl-section" aria-labelledby="titulo-instalar">
+    <h2 id="titulo-instalar">Cómo instalarla</h2>
+    <ol class="install-grid">
+      <li>
+        <div class="step-top"><span class="step-num">1</span>{{ icon("phone") }}</div>
+        <p><strong>Si ya tenías DOMUX instalado</strong> (una versión de pruebas o de otro computador), desinstálalo primero: mantén presionado el ícono y elige «Desinstalar». Si no, Android dice que «el paquete entra en conflicto con un paquete existente».</p>
+      </li>
+      <li>
+        <div class="step-top"><span class="step-num">2</span>{{ icon("file") }}</div>
+        <p><strong>Abre el archivo</strong> <code>domux.apk</code> desde la notificación de descarga o desde la carpeta Descargas.</p>
+      </li>
+      <li>
+        <div class="step-top"><span class="step-num">3</span>{{ icon("settings") }}</div>
+        <p><strong>Si pide permiso para instalar apps desconocidas</strong>, actívalo para el navegador (por ejemplo, Chrome) y vuelve atrás para instalar.</p>
+      </li>
+      <li>
+        <div class="step-top"><span class="step-num">4</span>{{ icon("shield") }}</div>
+        <p><strong>Si Google Play Protect muestra un aviso</strong>, toca «Más detalles» y luego «Instalar de todas formas». Sale porque la app todavía no está en la tienda de Google.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="dl-section" aria-labelledby="titulo-falla">
+    <h2 id="titulo-falla">Si algo falla</h2>
+    <details class="help-item">
+      <summary>«Error al analizar el paquete» {{ icon("chevron") }}</summary>
+      <p>La descarga quedó incompleta. Borra el archivo y descárgalo otra vez con buena señal. Debe pesar unos 12 MB.</p>
+    </details>
+    <details class="help-item">
+      <summary>No pasa nada al tocar el botón {{ icon("chevron") }}</summary>
+      <p>Abriste el enlace dentro de otra app (WhatsApp, Instagram o el lector de QR). Toca los tres puntos y elige «Abrir en Chrome».</p>
+    </details>
+    <details class="help-item">
+      <summary>La descarga no avanza {{ icon("chevron") }}</summary>
+      <p>Espera unos segundos y vuelve a tocar el botón; el servidor puede estar despertando.</p>
+    </details>
+  </section>
+
+  <p class="dl-back"><a class="btn btn-quiet" href="{{ url_for('root') }}">Volver a la página de DOMUX</a></p>
 </div>
-<p class="small muted">Funciona en celulares con Android 7.0 o más reciente. No funciona en iPhone.</p>
-
-<h2>Cómo instalarla</h2>
-<ol class="steps">
-  <li><strong>Si ya tenías DOMUX instalado</strong> (una versión de pruebas o de otro computador), desinstálalo primero: mantén presionado el ícono y elige «Desinstalar». Si no, Android dice que «el paquete entra en conflicto con un paquete existente».</li>
-  <li><strong>Abre el archivo</strong> <code>domux.apk</code> desde la notificación de descarga o desde la carpeta Descargas.</li>
-  <li><strong>Si pide permiso para instalar apps desconocidas</strong>, actívalo para el navegador (por ejemplo, Chrome) y vuelve atrás para instalar.</li>
-  <li><strong>Si Google Play Protect muestra un aviso</strong>, toca «Más detalles» y luego «Instalar de todas formas». Sale porque la app todavía no está en la tienda de Google.</li>
-</ol>
-
-<h2>Si algo falla</h2>
-<ul>
-  <li><strong>«Error al analizar el paquete»:</strong> la descarga quedó incompleta. Borra el archivo y descárgalo otra vez con buena señal. Debe pesar unos 12 MB.</li>
-  <li><strong>No pasa nada al tocar el botón:</strong> abriste el enlace dentro de otra app (WhatsApp, Instagram o el lector de QR). Toca los tres puntos y elige «Abrir en Chrome».</li>
-  <li><strong>La descarga no avanza:</strong> espera unos segundos y vuelve a tocar el botón; el servidor puede estar despertando.</li>
-</ul>
-
-<p class="small muted"><a href="/">Volver a la página de DOMUX</a></p>
 {% endblock %}
