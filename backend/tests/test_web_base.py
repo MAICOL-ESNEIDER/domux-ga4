@@ -85,12 +85,31 @@ class WebBaseTests(unittest.TestCase):
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
         body = response.get_data(as_text=True)
-        for text in ("Descargar la app (Android)", "Entrar a la administración", "Documentación de la API",
+        for text in ("Descargar la app", "Entrar a la administración", "Documentación de la API",
                      'href="/descargar"', 'href="/web/login"', 'href="/docs"', "data-tema-fijo"):
             self.assertIn(text, body)
         # Es pública y no trae datos de nadie: ni cuentas de prueba ni contraseñas.
         self.assertNotIn("@domux.com", body)
         self.assertNotIn("Admin12345", body)
+
+    def test_la_presentacion_resalta_los_dos_accesos_y_trae_su_pie_de_pagina(self):
+        body = self.client.get("/").get_data(as_text=True)
+        # Los dos accesos principales (descargar y entrar) son botones grandes, arriba y en la sección de descarga.
+        self.assertGreaterEqual(body.count("cta cta-download"), 3)
+        self.assertGreaterEqual(body.count("cta cta-admin"), 3)
+        # Cómo funciona, funciones, QR de descarga y pie de página con los textos legales.
+        for text in ('id="funciones"', 'id="como-funciona"', 'id="descargar"', "img/qr-descargar.svg",
+                     'class="lp-footer"', "/web/legal/politica-datos", "/web/legal/cookies"):
+            self.assertIn(text, body)
+        # Las capturas de la app y los estilos salen de este mismo servidor (la política de seguridad no admite otros).
+        self.assertIn("img/app-residente.webp", body)
+        self.assertIn("publico.css", body)
+        self.assertNotIn("style=", body)
+
+    def test_el_inicio_de_sesion_tiene_el_ojito_de_la_contrasena(self):
+        body = self.client.get("/web/login").get_data(as_text=True)
+        self.assertIn("data-toggle-password", body)
+        self.assertIn('class="login-brand"', body)
 
     def test_panel_asks_for_login(self):
         response = self.client.get("/web/")

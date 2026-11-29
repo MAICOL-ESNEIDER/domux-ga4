@@ -78,8 +78,8 @@
   --info-bg: #0f1e33;
   --info-line: #1e334d;
   --tint-1: rgba(56, 189, 248, .06);
-  --tint-2: var(--tint-2);
-  --tint-3: var(--tint-3);
+  --tint-2: rgba(56, 189, 248, .12);
+  --tint-3: rgba(56, 189, 248, .2);
   --shadow: 0 8px 24px rgba(0, 0, 0, .5);
   --nav-bg: #091426;
   color-scheme: dark;
@@ -113,8 +113,8 @@
     --info-bg: #0f1e33;
     --info-line: #1e334d;
     --tint-1: rgba(56, 189, 248, .06);
-    --tint-2: var(--tint-2);
-    --tint-3: var(--tint-3);
+    --tint-2: rgba(56, 189, 248, .12);
+    --tint-3: rgba(56, 189, 248, .2);
     --shadow: 0 8px 24px rgba(0, 0, 0, .5);
     --nav-bg: #091426;
     color-scheme: dark;
@@ -657,13 +657,14 @@ progress.reading { display: block; width: 100%; height: 12px; margin-top: .5rem;
 .legal-text h3 { font-size: 1rem; margin: 1.25rem 0 .4rem; }
 .legal-text p, .legal-text li { line-height: 1.6; }
 .legal-text ul, .legal-text ol { padding-left: 1.4rem; }
-.legal-links { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; margin-top: 1rem; font-size: .85rem; }
-/* Los enlaces legales se ven como botones pequeños (no como texto azul subrayado). */
+.legal-links { display: flex; flex-wrap: wrap; gap: 0 .25rem; justify-content: center; margin-top: 1rem; font-size: .85rem; }
+/* Los enlaces legales van como texto sencillo, separados por un punto, como en el pie de cualquier página. */
 .legal-links a {
-  display: inline-flex; align-items: center; min-height: 36px; padding: .3rem .8rem; border-radius: 999px;
-  border: 1px solid var(--line); color: var(--soft); text-decoration: none;
+  display: inline-flex; align-items: center; min-height: 36px; padding: .3rem .55rem; border-radius: 8px;
+  color: var(--muted); text-decoration: none;
 }
-.legal-links a:hover { background: var(--tint-1); color: var(--text); border-color: var(--muted); }
+.legal-links a + a::before { content: "·"; display: inline-block; margin-right: .8rem; color: var(--muted); text-decoration: none; }
+.legal-links a:hover { color: var(--text); text-decoration: underline; }
 .site-footer { margin-top: auto; padding: 1rem 1.5rem 1.5rem; }
 .site-footer .legal-links { margin-top: 0; justify-content: flex-start; }
 

@@ -135,7 +135,7 @@
   <img class="unit-hero-logo is-domux" src="{{ url_for('web.static', filename='img/domux-logo.png') }}" alt="" width="96" height="96">
   {%- endif %}
   <p class="unit-hero-name">{{ unit.name or "DOMUX" }}</p>
-  <p class="unit-hero-sub">{{ subtitle }}</p>
+  {% if subtitle %}<p class="unit-hero-sub">{{ subtitle }}</p>{% endif %}
 </div>
 {%- endmacro %}
 

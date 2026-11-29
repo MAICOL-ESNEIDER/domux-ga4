@@ -1,45 +1,271 @@
 {% extends "web/base.html" %}
-{% from "web/_macros.html" import unit_hero, legal_links %}
 {% set page_title = "Bienvenida" %}
-{% set wide_card = true %}
-{# La presentación de DOMUX se ve siempre oscura, como la app. #}
+{# La presentación usa todo el ancho de la pantalla y se ve siempre oscura, como la app. #}
+{% set full_page = true %}
 {% set dark_only = true %}
 
+{% block meta_description %}DOMUX: paquetes, visitas, reservas, solicitudes y comunicados de tu conjunto residencial en un solo lugar. App para Android y web de administración.{% endblock %}
+
+{# Arriba: el logo, el menú de la página y los dos accesos principales, siempre a la vista. #}
+{% block public_header %}
+<header class="lp-header" data-header>
+  <div class="pb-wrap lp-header-inner">
+    <a class="lp-brand" href="{{ url_for('root') }}" aria-label="DOMUX, inicio">
+      <img src="{{ url_for('web.static', filename='img/domux-logo-96.png') }}" alt="" width="36" height="36">
+      <span>DOMUX</span>
+    </a>
+    <nav class="lp-nav" aria-label="Secciones de la página">
+      <a href="#funciones">Funciones</a>
+      <a href="#como-funciona">Cómo funciona</a>
+      <a href="#descargar">Descargar</a>
+    </nav>
+    <div class="lp-header-cta">
+      <a class="cta cta-admin cta-sm" href="{{ url_for('web.login') }}">{{ icon("login") }}<span>Entrar</span></a>
+      <a class="cta cta-download cta-sm" href="{{ url_for('download_page') }}">{{ icon("download") }}<span>Descargar</span></a>
+    </div>
+  </div>
+</header>
+{% endblock %}
+
 {% block content %}
-{{ unit_hero() }}
+{# ===== Portada ===== #}
+<section class="hero" aria-labelledby="titulo-portada">
+  <div class="hero-bg" aria-hidden="true"><span class="blob blob-a"></span><span class="blob blob-b"></span></div>
+  <div class="pb-wrap hero-grid">
+    <div class="hero-copy">
+      <p class="eyebrow">{{ icon("building") }} Para conjuntos residenciales</p>
+      <h1 id="titulo-portada">Tu conjunto residencial, <span class="grad">ordenado y a un toque</span></h1>
+      <p class="hero-lead">Paquetes, visitas, reservas, solicitudes y comunicados en un solo lugar. Se acabaron los cuadernos, los papeles y los grupos de mensajes perdidos.</p>
 
-<h1>La administración de tu conjunto residencial, en el celular y en el computador</h1>
-<p class="lead">DOMUX junta en un solo lugar lo que hoy se hace con cuadernos, grupos de mensajes y papeles: paquetes, visitas, reservas de zonas comunes, solicitudes (PQRS), comunicados y documentos de la unidad.</p>
+      <div class="cta-row">
+        <a class="cta cta-download" href="{{ url_for('download_page') }}">
+          <span class="cta-icon">{{ icon("download") }}</span>
+          <span class="cta-text"><strong>Descargar la app</strong><small>Para celulares Android</small></span>
+        </a>
+        <a class="cta cta-admin" href="{{ url_for('web.login') }}">
+          <span class="cta-icon">{{ icon("login") }}</span>
+          <span class="cta-text"><strong>Entrar a la administración</strong><small>Desde el computador</small></span>
+        </a>
+      </div>
 
-<div class="grid grid-3">
-  <section class="card" aria-labelledby="para-residentes">
-    <h2 id="para-residentes">Residentes</h2>
-    <p>Reciben aviso cuando llega un paquete y lo retiran con un código. Crean el QR de sus visitas, reservan zonas comunes, radican solicitudes y leen los comunicados.</p>
-  </section>
-  <section class="card" aria-labelledby="para-porteria">
-    <h2 id="para-porteria">Portería</h2>
-    <p>Registra paquetes, visitas y vehículos en segundos, lee los QR y deja constancia de quién entra, quién sale y quién recibe cada paquete.</p>
-  </section>
-  <section class="card" aria-labelledby="para-administracion">
-    <h2 id="para-administracion">Administración</h2>
-    <p>Atiende las solicitudes a tiempo, publica comunicados, administra zonas, estructura y documentos, y ajusta las reglas de la unidad sin tocar el programa.</p>
-  </section>
-</div>
+      <ul class="chips" aria-label="Lo esencial">
+        <li>{{ icon("phone") }} App para residentes y portería</li>
+        <li>{{ icon("monitor") }} Web para administrar</li>
+        <li>{{ icon("bell") }} Avisos en el celular</li>
+      </ul>
 
-<h2>Entrar a DOMUX</h2>
-<p class="muted">La app es solo para Android. La página de administración es para el computador.</p>
-<div class="button-row">
-  <a class="btn" href="/descargar">Descargar la app (Android)</a>
-  <a class="btn btn-outline" href="{{ url_for('web.login') }}">Entrar a la administración</a>
-</div>
-<p class="small muted">Si Android avisa que la app es de un origen desconocido, es porque aún no está en la tienda de aplicaciones; hay que permitir la instalación para este archivo.</p>
+      {# Quién usa DOMUX: al tocar un rol cambia la pantalla del celular y lo que se explica. #}
+      <div class="role-box" data-roles>
+        <div class="role-tabs" role="tablist" aria-label="Elige quién eres para ver cómo te ayuda DOMUX">
+          <button type="button" role="tab" class="role-tab is-active" id="rol-residente" aria-selected="true" aria-controls="panel-residente" data-rol="residente">{{ icon("users") }} Residente</button>
+          <button type="button" role="tab" class="role-tab" id="rol-porteria" aria-selected="false" aria-controls="panel-porteria" data-rol="porteria" tabindex="-1">{{ icon("shield") }} Portería</button>
+          <button type="button" role="tab" class="role-tab" id="rol-administracion" aria-selected="false" aria-controls="panel-administracion" data-rol="administracion" tabindex="-1">{{ icon("sliders") }} Administración</button>
+        </div>
+        <div class="role-panel is-active" role="tabpanel" id="panel-residente" aria-labelledby="rol-residente" data-rol="residente">
+          <h2>Todo lo de tu hogar, en el bolsillo</h2>
+          <ul>
+            <li>{{ icon("check") }} Recibe aviso cuando llega un paquete y retíralo con un código.</li>
+            <li>{{ icon("check") }} Crea el QR de tus visitas para que entren sin esperas.</li>
+            <li>{{ icon("check") }} Reserva zonas comunes y radica solicitudes (PQRS).</li>
+          </ul>
+        </div>
+        <div class="role-panel" role="tabpanel" id="panel-porteria" aria-labelledby="rol-porteria" data-rol="porteria">
+          <h2>Registro rápido, sin cuadernos</h2>
+          <ul>
+            <li>{{ icon("check") }} Registra paquetes, visitas y vehículos en segundos.</li>
+            <li>{{ icon("check") }} Lee los QR y deja constancia de quién entra y quién sale.</li>
+            <li>{{ icon("check") }} Entrega cada paquete con su código, sin discusiones.</li>
+          </ul>
+        </div>
+        <div class="role-panel" role="tabpanel" id="panel-administracion" aria-labelledby="rol-administracion" data-rol="administracion">
+          <h2>El control de la unidad, de un vistazo</h2>
+          <ul>
+            <li>{{ icon("check") }} Atiende las solicitudes a tiempo, con alertas de plazos.</li>
+            <li>{{ icon("check") }} Publica comunicados y administra zonas, estructura y documentos.</li>
+            <li>{{ icon("check") }} Ajusta las reglas de la unidad sin tocar el programa.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
 
-<h2>Para quien revisa el proyecto</h2>
-<p class="muted">Todas las rutas del servidor, con la posibilidad de probarlas, y el código con su documentación.</p>
-<div class="button-row">
-  <a class="btn btn-outline" href="{{ url_for('docs.swagger_page') }}">Documentación de la API (Swagger)</a>
-  <a class="btn btn-outline" href="https://github.com/MAICOL-ESNEIDER/domux-ga4" rel="noopener">Código en GitHub</a>
-</div>
+    <div class="hero-visual" data-visual>
+      <div class="phone phone-side phone-left" aria-hidden="true"><div class="phone-screen"><img src="{{ url_for('web.static', filename='img/app-llego-alguien.webp') }}" alt="" width="411" height="891" loading="lazy" decoding="async"></div></div>
+      <div class="phone phone-side phone-right" aria-hidden="true"><div class="phone-screen"><img src="{{ url_for('web.static', filename='img/app-avisos.webp') }}" alt="" width="411" height="891" loading="lazy" decoding="async"></div></div>
+      <div class="phone phone-main">
+        <div class="phone-screen">
+          <img class="screen is-active" data-rol="residente" src="{{ url_for('web.static', filename='img/app-residente.webp') }}" alt="Pantalla de inicio del residente: quién espera en portería y sus paquetes" width="411" height="891" decoding="async">
+          <img class="screen" data-rol="porteria" src="{{ url_for('web.static', filename='img/app-porteria.webp') }}" alt="Pantalla de inicio de la portería: botón para registrar quién llegó y accesos rápidos" width="411" height="891" loading="lazy" decoding="async" aria-hidden="true">
+          <img class="screen" data-rol="administracion" src="{{ url_for('web.static', filename='img/app-admin.webp') }}" alt="Pantalla de inicio de la administración: solicitudes, reservas y paquetes por atender" width="411" height="891" loading="lazy" decoding="async" aria-hidden="true">
+        </div>
+      </div>
+      <div class="float-card float-card-1" aria-hidden="true">
+        <span class="float-icon">{{ icon("package") }}</span>
+        <span><strong>Paquete en portería</strong><small>Pasa a recogerlo con tu código</small></span>
+      </div>
+      <div class="float-card float-card-2" aria-hidden="true">
+        <span class="float-icon is-ok">{{ icon("check") }}</span>
+        <span><strong>Reserva aprobada</strong><small>Salón social · sábado</small></span>
+      </div>
+    </div>
+  </div>
+</section>
 
-{{ legal_links() }}
+{# ===== Funciones ===== #}
+<section class="pb-section" id="funciones" aria-labelledby="titulo-funciones">
+  <div class="pb-wrap">
+    <div class="section-head reveal">
+      <p class="eyebrow">{{ icon("bolt") }} Funciones</p>
+      <h2 id="titulo-funciones">Todo lo que necesita tu conjunto, junto</h2>
+      <p>Cada cosa que hoy se anota a mano o se pierde en un chat, ahora tiene su lugar, su aviso y su constancia.</p>
+    </div>
+    <div class="feature-grid">
+      <article class="feature reveal" data-spot>
+        <span class="feature-icon">{{ icon("package") }}</span>
+        <h3>Paquetes con código</h3>
+        <p>La portería los registra con su foto y el residente los retira con un código de entrega. Cada paquete queda con su historia.</p>
+      </article>
+      <article class="feature reveal" data-spot>
+        <span class="feature-icon">{{ icon("qr") }}</span>
+        <h3>Visitas con QR</h3>
+        <p>El residente crea el QR y la portería lo lee: queda quién entró, a qué hora y quién salió.</p>
+      </article>
+      <article class="feature reveal" data-spot>
+        <span class="feature-icon">{{ icon("calendar") }}</span>
+        <h3>Reservas de zonas comunes</h3>
+        <p>Salón social, zonas verdes y más, con los horarios y las reglas que define cada unidad.</p>
+      </article>
+      <article class="feature reveal" data-spot>
+        <span class="feature-icon">{{ icon("chat") }}</span>
+        <h3>PQRS con semáforo</h3>
+        <p>Peticiones, quejas, reclamos y sugerencias con plazos y alertas, para que ninguna se venza sin respuesta.</p>
+      </article>
+      <article class="feature reveal" data-spot>
+        <span class="feature-icon">{{ icon("megaphone") }}</span>
+        <h3>Comunicados</h3>
+        <p>La administración publica avisos con fotos, videos o PDF y cada residente los lee en su celular.</p>
+      </article>
+      <article class="feature reveal" data-spot>
+        <span class="feature-icon">{{ icon("file") }}</span>
+        <h3>Documentos de la unidad</h3>
+        <p>Reglamentos y actas en un solo lugar, con permisos distintos para cada rol.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+{# ===== Cómo funciona ===== #}
+<section class="pb-section pb-section-alt" id="como-funciona" aria-labelledby="titulo-como">
+  <div class="pb-wrap">
+    <div class="section-head reveal">
+      <p class="eyebrow">{{ icon("clock") }} Cómo funciona</p>
+      <h2 id="titulo-como">Tres pasos y listo</h2>
+      <p>Elige una situación y mira cómo se resuelve con DOMUX.</p>
+    </div>
+
+    <div class="flow reveal" data-flows>
+      <div class="flow-tabs" role="tablist" aria-label="Situaciones">
+        <button type="button" role="tab" class="flow-tab is-active" id="flujo-paquete" aria-selected="true" aria-controls="pasos-paquete" data-flujo="paquete">{{ icon("package") }} Llega un paquete</button>
+        <button type="button" role="tab" class="flow-tab" id="flujo-visita" aria-selected="false" aria-controls="pasos-visita" data-flujo="visita" tabindex="-1">{{ icon("qr") }} Viene una visita</button>
+        <button type="button" role="tab" class="flow-tab" id="flujo-reserva" aria-selected="false" aria-controls="pasos-reserva" data-flujo="reserva" tabindex="-1">{{ icon("calendar") }} Quiero reservar</button>
+      </div>
+
+      <div class="flow-panel is-active" role="tabpanel" id="pasos-paquete" aria-labelledby="flujo-paquete" data-flujo="paquete">
+      <ol class="flow-steps">
+        <li><span class="step-num">1</span><h3>La portería lo registra</h3><p>Con la foto y el apartamento, en segundos.</p></li>
+        <li><span class="step-num">2</span><h3>El residente recibe el aviso</h3><p>Le llega al celular: «Llegó un paquete para ti».</p></li>
+        <li><span class="step-num">3</span><h3>Lo retira con su código</h3><p>La portería lo entrega y queda la constancia.</p></li>
+      </ol>
+      </div>
+      <div class="flow-panel" role="tabpanel" id="pasos-visita" aria-labelledby="flujo-visita" data-flujo="visita">
+      <ol class="flow-steps">
+        <li><span class="step-num">1</span><h3>El residente crea el QR</h3><p>Elige a quién espera y hasta cuándo es válido.</p></li>
+        <li><span class="step-num">2</span><h3>La portería lo escanea</h3><p>Al llegar, un toque y se confirma la visita.</p></li>
+        <li><span class="step-num">3</span><h3>Queda el registro</h3><p>Quién entró, a qué hora y cuándo salió.</p></li>
+      </ol>
+      </div>
+      <div class="flow-panel" role="tabpanel" id="pasos-reserva" aria-labelledby="flujo-reserva" data-flujo="reserva">
+      <ol class="flow-steps">
+        <li><span class="step-num">1</span><h3>El residente elige la zona</h3><p>Escoge el día y la hora disponibles.</p></li>
+        <li><span class="step-num">2</span><h3>La administración decide</h3><p>Aprueba o rechaza desde la web o la app.</p></li>
+        <li><span class="step-num">3</span><h3>Llega la respuesta</h3><p>Un aviso al celular con lo que se decidió.</p></li>
+      </ol>
+      </div>
+    </div>
+  </div>
+</section>
+
+{# ===== Descarga ===== #}
+<section class="pb-section" id="descargar" aria-labelledby="titulo-descargar">
+  <div class="pb-wrap">
+    <div class="dl-panel reveal">
+      <div class="dl-copy">
+        <p class="eyebrow">{{ icon("phone") }} Listo para usar</p>
+        <h2 id="titulo-descargar">Llévate DOMUX en tu celular</h2>
+        <p>Descarga la app para Android, instálala en tres pasos y entra con tu usuario. La administración trabaja desde el computador.</p>
+        <ol class="mini-steps">
+          <li><span>1</span> Descarga el archivo</li>
+          <li><span>2</span> Ábrelo desde tus descargas</li>
+          <li><span>3</span> Permite la instalación</li>
+        </ol>
+        <div class="cta-row">
+          <a class="cta cta-download" href="{{ url_for('download_page') }}">
+            <span class="cta-icon">{{ icon("download") }}</span>
+            <span class="cta-text"><strong>Descargar la app</strong><small>Android 7.0 o más reciente</small></span>
+          </a>
+          <a class="cta cta-admin" href="{{ url_for('web.login') }}">
+            <span class="cta-icon">{{ icon("login") }}</span>
+            <span class="cta-text"><strong>Entrar a la administración</strong><small>Desde el computador</small></span>
+          </a>
+        </div>
+        <p class="small muted">Android puede avisar que la app es de un origen desconocido porque todavía no está en la tienda de aplicaciones; hay que permitir la instalación de este archivo. No está disponible para iPhone.</p>
+      </div>
+      <div class="dl-qr">
+        <div class="qr-card">
+          <img src="{{ url_for('web.static', filename='img/qr-descargar.svg') }}" alt="Código QR que lleva a la página de descarga de la app" width="184" height="184" loading="lazy">
+          <p>Escanéalo con la cámara de tu celular</p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}
+
+{# Pie de página de siempre: marca, enlaces y los textos legales. #}
+{% block public_footer %}
+<footer class="lp-footer">
+  <div class="pb-wrap lp-footer-grid">
+    <div class="lp-footer-brand">
+      <a class="lp-brand" href="{{ url_for('root') }}" aria-label="DOMUX, inicio">
+        <img src="{{ url_for('web.static', filename='img/domux-logo-96.png') }}" alt="" width="36" height="36"><span>DOMUX</span>
+      </a>
+      <p>Administración de conjuntos residenciales, en el celular y en el computador.</p>
+    </div>
+    <nav aria-label="Producto">
+      <h2>Producto</h2>
+      <ul>
+        <li><a href="{{ url_for('download_page') }}">Descargar la app</a></li>
+        <li><a href="{{ url_for('web.login') }}">Entrar a la administración</a></li>
+      </ul>
+    </nav>
+    <nav aria-label="Información legal">
+      <h2>Legal</h2>
+      <ul>
+        <li><a href="{{ url_for('web.legal_document', slug='politica-datos') }}">Política de datos</a></li>
+        <li><a href="{{ url_for('web.legal_document', slug='terminos') }}">Términos y condiciones</a></li>
+        <li><a href="{{ url_for('web.legal_document', slug='cookies') }}">Cookies</a></li>
+        <li><a href="{{ url_for('web.legal_index') }}">Todos los documentos</a></li>
+      </ul>
+    </nav>
+    <nav aria-label="Para quien revisa el proyecto">
+      <h2>Proyecto</h2>
+      <ul>
+        <li><a href="{{ url_for('docs.swagger_page') }}">Documentación de la API (Swagger)</a></li>
+        <li><a href="https://github.com/MAICOL-ESNEIDER/domux-ga4" rel="noopener">Código en GitHub</a></li>
+      </ul>
+    </nav>
+  </div>
+  <div class="pb-wrap lp-footer-bottom">
+    <p>© 2026 DOMUX · Proyecto del equipo de Análisis y Desarrollo de Software (SENA).</p>
+  </div>
+</footer>
 {% endblock %}

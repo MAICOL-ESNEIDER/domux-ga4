@@ -177,12 +177,12 @@ class WebUnitTests(WebTestCase):
             self.assertIn('<strong class="unit-name">Altos de DOMUX</strong><small>DOMUX · Administración</small>', body, path)
             self.assertIn(f"/web/unidad/logo?v={version}", body, path)
         # La pantalla de inicio de sesión (sin sesión) muestra solo el nombre y el logo de la unidad en
-        # grande, y DOMUX en la esquina.
+        # grande, y DOMUX en el panel de la izquierda.
         login = self.app.test_client().get("/web/login").get_data(as_text=True)
         self.assertIn('<p class="unit-hero-name">Altos de DOMUX</p>', login)
         self.assertIn(f'class="unit-hero-logo" src="/web/unidad/logo?v={version}"', login)
         self.assertIn('alt="Logo de Altos de DOMUX"', login)
-        self.assertIn('<a class="public-brand" href="/">', login)
+        self.assertIn('<a class="lp-brand" href="/" aria-label="DOMUX, inicio">', login)
         self.assertNotIn("Calle 10", login)
 
     def test_without_a_logo_the_login_shows_the_domux_logo_in_the_center(self):
