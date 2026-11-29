@@ -10,6 +10,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
@@ -331,7 +332,6 @@ private fun AdvancedFilters(filters: UserFilters, viewModel: UsersViewModel) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun UserCard(user: UserData, viewModel: UsersViewModel, navController: NavController) {
     DomuxCard(Modifier.fillMaxWidth()) {
@@ -344,12 +344,11 @@ private fun UserCard(user: UserData, viewModel: UsersViewModel, navController: N
                 )
                 user.age?.let { Text("Edad: $it años") }
             }
-            Text(user.email)
+            Text("${user.email} · ${roleLabel(user.role)} · Apto: ${user.apartment ?: "—"}")
             Text("Teléfono: ${user.phone.orEmpty()} · Documento: ${user.documentId.orEmpty()}")
             if (user.contactPendingVerification) {
                 DomuxStatusBadge("Cambió su correo o teléfono: pendiente de verificar", DomuxBadgeTone.PROGRESS)
             }
-            Text("Rol: ${roleLabel(user.role)} · Apto: ${user.apartment ?: "—"}")
             Text(
                 "Tenencia: ${occupancyOptions.firstOrNull { it.first == user.occupancyType }?.second ?: "—"} · " +
                     if (user.isActive) "Activo" else "Inactivo"
@@ -357,21 +356,33 @@ private fun UserCard(user: UserData, viewModel: UsersViewModel, navController: N
             if (user.role == "GUARD") {
                 Text(if (user.hasPin) "PIN de turno: asignado" else "PIN de turno: sin asignar")
             }
-            // Los botones pasan a otra fila si no caben (antes se cortaban a la derecha y había que deslizar).
-            FlowRow(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+            // Lo que más se hace (Editar) queda a la vista; lo demás va en el menú «Más», para que
+            // cada usuario no traiga cuatro botones.
+            var menuOpen by remember(user.id) { mutableStateOf(false) }
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = { viewModel.startEdit(user) }) { Text("Editar") }
                 if (user.contactPendingVerification) {
                     TextButton(onClick = { viewModel.verifyContact(user) }) { Text("Ya lo verifiqué") }
                 }
-                TextButton(onClick = { viewModel.startReset(user) }) { Text("Restablecer contraseña") }
-                if (user.role == "GUARD") {
-                    TextButton(onClick = { viewModel.startPin(user) }) {
-                        Text(if (user.hasPin) "Cambiar PIN" else "Asignar PIN")
-                    }
-                }
-                if (user.role == "RESIDENT" && !user.apartment.isNullOrBlank()) {
-                    TextButton(onClick = { navController.navigate("unitProfile/${Uri.encode(user.apartment)}") }) {
-                        Text("Ficha del hogar")
+                Box {
+                    TextButton(onClick = { menuOpen = true }) { Text("Más acciones") }
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(
+                            text = { Text("Restablecer contraseña") },
+                            onClick = { menuOpen = false; viewModel.startReset(user) }
+                        )
+                        if (user.role == "GUARD") {
+                            DropdownMenuItem(
+                                text = { Text(if (user.hasPin) "Cambiar PIN" else "Asignar PIN") },
+                                onClick = { menuOpen = false; viewModel.startPin(user) }
+                            )
+                        }
+                        if (user.role == "RESIDENT" && !user.apartment.isNullOrBlank()) {
+                            DropdownMenuItem(
+                                text = { Text("Ficha del hogar") },
+                                onClick = { menuOpen = false; navController.navigate("unitProfile/${Uri.encode(user.apartment)}") }
+                            )
+                        }
                     }
                 }
             }

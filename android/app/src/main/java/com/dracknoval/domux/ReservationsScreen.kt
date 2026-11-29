@@ -74,6 +74,8 @@ fun ReservationsScreen(
     targetResidentId: Int? = null,
     // «nueva» abre directo la pestaña de reservar (el botón «+ Nuevo»).
     initialTab: String = "",
+    // «pendiente»: abre solo las reservas por aprobar (desde el inicio del administrador).
+    initialFilter: String = "",
     viewModel: ReservationsViewModel = viewModel()
 ) {
     val state by viewModel.state.collectAsState()
@@ -126,6 +128,7 @@ fun ReservationsScreen(
                 ReservationList(
                     modifier = Modifier.weight(1f),
                     state = state,
+                    initialOnlyPending = initialFilter == "pendiente",
                     onIncludeArchived = { viewModel.setIncludeArchived(it) },
                     onDecide = { reservation, status ->
                         val approving = status == "aprobada"
@@ -180,12 +183,16 @@ fun ReservationsScreen(
 private fun ReservationList(
     modifier: Modifier,
     state: ReservationsUiState,
+    initialOnlyPending: Boolean,
     onIncludeArchived: (Boolean) -> Unit,
     onDecide: (Reservation, String) -> Unit,
     onCancel: (Reservation) -> Unit,
     onSend: (Reservation, String?, String?, String?) -> Unit,
     onNotice: (String) -> Unit
 ) {
+    // La administración puede ver solo lo que espera su decisión (el inicio la deja ya elegida).
+    var onlyPending by rememberSaveable { mutableStateOf(initialOnlyPending) }
+    val shown = if (onlyPending) state.reservations.filter { it.status == "pendiente" } else state.reservations
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -198,17 +205,24 @@ private fun ReservationList(
             // Las archivadas se ven aquí; el respaldo en Excel y archivar se hacen en la web, desde el computador.
             if (Session.isAdmin) {
                 item {
-                    FilterChip(
-                        selected = state.includeArchived,
-                        onClick = { onIncludeArchived(!state.includeArchived) },
-                        label = { Text("Ver archivadas") }
-                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        FilterChip(
+                            selected = onlyPending,
+                            onClick = { onlyPending = !onlyPending },
+                            label = { Text("Por aprobar") }
+                        )
+                        FilterChip(
+                            selected = state.includeArchived,
+                            onClick = { onIncludeArchived(!state.includeArchived) },
+                            label = { Text("Ver archivadas") }
+                        )
+                    }
                 }
             }
-            if (state.reservations.isEmpty() && !state.loading) {
-                item { Text("No hay reservas registradas.") }
+            if (shown.isEmpty() && !state.loading) {
+                item { Text(if (onlyPending) "No hay reservas por aprobar." else "No hay reservas registradas.") }
             }
-            items(state.reservations, key = { it.id }) { reservation ->
+            items(shown, key = { it.id }) { reservation ->
                 ReservationCard(
                     reservation = reservation,
                     busy = state.busy,
@@ -232,6 +246,11 @@ private fun ReservationCard(
     onNotice: (String) -> Unit
 ) {
     val actionable = reservation.status in OPEN_STATUSES && !reservation.isArchived
+    // El residente ve primero lo esencial (zona, fecha, estado); con «Ver detalles» aparecen los mensajes
+    // y las acciones. La administración los ve siempre porque decide desde la misma tarjeta.
+    val hasDetails = actionable || !reservation.messages.isNullOrEmpty()
+    var expanded by rememberSaveable(reservation.id) { mutableStateOf(!Session.isResident) }
+    val showDetails = expanded || !Session.isResident
     DomuxCard(Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(14.dp),
@@ -246,7 +265,7 @@ private fun ReservationCard(
             if (reservation.createdByAdministration) {
                 Text("Creada por administración", style = MaterialTheme.typography.labelSmall)
             }
-            reservation.messages.orEmpty().forEach { item ->
+            if (showDetails) reservation.messages.orEmpty().forEach { item ->
                 Text(
                     "${item.authorName ?: item.authorRole} · ${whenText(item.createdAt)}",
                     style = MaterialTheme.typography.labelSmall
@@ -273,7 +292,7 @@ private fun ReservationCard(
                 DomuxStatusBadge("Archivada", DomuxBadgeTone.PROGRESS)
             }
             // El residente cancela hasta el plazo de la zona (HU-053); después, debe escribirle a la administración.
-            if (Session.isResident && actionable) {
+            if (Session.isResident && actionable && showDetails) {
                 val until = humanDate(reservation.cancelUntil)
                 if (reservation.canCancel) {
                     if (until.isNotEmpty()) {
@@ -301,8 +320,13 @@ private fun ReservationCard(
                     TextButton(enabled = !busy, onClick = onCancel) { Text("Cancelar reserva") }
                 }
             }
-            if ((Session.isResident || Session.isAdmin) && actionable) {
+            if ((Session.isResident || Session.isAdmin) && actionable && showDetails) {
                 ReservationReplyBox(reservation, busy, onSend, onNotice)
+            }
+            if (Session.isResident && hasDetails) {
+                TextButton(onClick = { expanded = !expanded }) {
+                    Text(if (expanded) "Ocultar detalles" else "Ver detalles y acciones")
+                }
             }
         }
     }

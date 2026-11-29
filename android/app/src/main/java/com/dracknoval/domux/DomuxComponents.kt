@@ -9,6 +9,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
@@ -288,48 +290,65 @@ fun DomuxMessageBanner(
         }
     }
 
+/**
+ * Las pestañas de una pantalla. Por defecto van en una fila que se desliza; con [wrap] pasan a la
+ * línea de abajo si no caben (así ninguna queda escondida a la derecha).
+ */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DomuxSectionTabs(tabs: List<String>, selectedIndex: Int, onSelect: (Int) -> Unit) {
-        Surface(
-            modifier = Modifier.fillMaxWidth(),
-            color = DomuxColor.Surface,
-            shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(1.dp, DomuxColor.Line)
-        ) {
+fun DomuxSectionTabs(tabs: List<String>, selectedIndex: Int, wrap: Boolean = false, onSelect: (Int) -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = DomuxColor.Surface,
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, DomuxColor.Line)
+    ) {
+        if (wrap) {
+            FlowRow(
+                modifier = Modifier.padding(6.dp),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                tabs.forEachIndexed { index, tab -> SectionTab(tab, index == selectedIndex) { onSelect(index) } }
+            }
+        } else {
             Row(
                 modifier = Modifier
                     .horizontalScroll(rememberScrollState())
                     .padding(6.dp),
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                tabs.forEachIndexed { index, tab ->
-                    val selected = index == selectedIndex
-                    Surface(
-                        // Es una pestaña: el lector de pantalla dice cuál está elegida. Mide al menos 48 de alto.
-                        modifier = Modifier
-                            .heightIn(min = 48.dp)
-                            .selectable(selected = selected, role = Role.Tab) { onSelect(index) },
-                        color = if (selected) DomuxColor.Selected else Color.Transparent,
-                        contentColor = if (selected) DomuxColor.TextBright else DomuxColor.TextMuted,
-                        shape = RoundedCornerShape(13.dp),
-                        border = BorderStroke(
-                            1.dp,
-                            if (selected) DomuxColor.Primary else Color.Transparent
-                        )
-                    ) {
-                        Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
-                            Text(
-                                tab,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
-                            )
-                        }
-                    }
-                }
+                tabs.forEachIndexed { index, tab -> SectionTab(tab, index == selectedIndex) { onSelect(index) } }
             }
         }
     }
+}
+
+@Composable
+private fun SectionTab(tab: String, selected: Boolean, onClick: () -> Unit) {
+    Surface(
+        // Es una pestaña: el lector de pantalla dice cuál está elegida. Mide al menos 48 de alto.
+        modifier = Modifier
+            .heightIn(min = 48.dp)
+            .selectable(selected = selected, role = Role.Tab, onClick = onClick),
+        color = if (selected) DomuxColor.Selected else Color.Transparent,
+        contentColor = if (selected) DomuxColor.TextBright else DomuxColor.TextMuted,
+        shape = RoundedCornerShape(13.dp),
+        border = BorderStroke(
+            1.dp,
+            if (selected) DomuxColor.Primary else Color.Transparent
+        )
+    ) {
+        Box(Modifier.heightIn(min = 48.dp), contentAlignment = Alignment.Center) {
+            Text(
+                tab,
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                style = MaterialTheme.typography.labelLarge,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+            )
+        }
+    }
+}
 
 /** Desde cuántas letras busca el campo de residentes (a portería el servidor no le da nada antes). */
 private const val RESIDENT_SEARCH_MIN_CHARS = 2

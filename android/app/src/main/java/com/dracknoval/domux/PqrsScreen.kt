@@ -69,6 +69,8 @@ fun PqrsScreen(
     // Lo que piden los atajos del buscador y de «+ Nuevo»: la pestaña «nueva» o un texto ya buscado.
     initialTab: String = "",
     initialSearch: String = "",
+    // Un estado ya elegido al abrir la lista (por ejemplo «abierta», desde el inicio del administrador).
+    initialFilter: String = "",
     viewModel: PqrsViewModel = viewModel()
 ) {
     val state by viewModel.state.collectAsState()
@@ -82,6 +84,9 @@ fun PqrsScreen(
     var batchDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { viewModel.start(targetResidentId) }
+    LaunchedEffect(initialFilter) {
+        if (initialFilter.isNotEmpty() && pqrsStates.any { it.second == initialFilter }) viewModel.setStatusFilter(initialFilter)
+    }
 
     DomuxScreenScaffold(title = "PQRS", navController = navController) { padding ->
         Column(

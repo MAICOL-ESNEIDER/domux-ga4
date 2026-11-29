@@ -201,6 +201,30 @@ class FotosDeCelularTest : BaseDeFotos() {
     }
 
     @Test
+    fun porteria_llego_alguien() {
+        entrarComo(Roles.PORTERIA)
+        foto("porteria-14-llego-alguien", "arrival")
+    }
+
+    @Test
+    fun porteria_registrar_domicilio() {
+        entrarComo(Roles.PORTERIA)
+        foto("porteria-15-registrar-domicilio", "registry?tab=registrar-visita&type=domiciliario")
+    }
+
+    @Test
+    fun administracion_pqrs_abiertas() {
+        entrarComo(Roles.ADMINISTRACION)
+        foto("administracion-23-pqrs-abiertas", "pqrs?filter=abierta")
+    }
+
+    @Test
+    fun administracion_reservas_por_aprobar() {
+        entrarComo(Roles.ADMINISTRACION)
+        foto("administracion-24-reservas-por-aprobar", "reservations?filter=pendiente")
+    }
+
+    @Test
     fun porteria_vehiculos() {
         entrarComo(Roles.PORTERIA)
         foto("porteria-08-vehiculos", "vehicles")

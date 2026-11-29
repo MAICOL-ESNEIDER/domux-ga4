@@ -93,55 +93,75 @@ fun UnitProfileScreen(
 
 @Composable
 private fun AdminUnitEditor(state: UnitProfileUiState, viewModel: UnitProfileViewModel, navController: NavController) {
-    state.unit?.residents?.forEach { resident ->
-        Column {
-            Text("Residente: ${resident.name} · ${resident.occupancyType ?: "residente"}")
-            Row {
-                TextButton(onClick = { navController.navigate("pqrs?residentId=${resident.id}") }) {
-                    Text("Crear PQRS a su nombre")
-                }
-                TextButton(onClick = { navController.navigate("reservations?residentId=${resident.id}") }) {
-                    Text("Crear reserva a su nombre")
+    // Cuatro pestañas en lugar de una lista larga: lo general, y luego cada grupo por separado.
+    // El botón de guardar queda fuera de las pestañas y se ve siempre.
+    var tab by rememberSaveable { mutableStateOf(0) }
+    val tabs = listOf(
+        "Resumen",
+        "Integrantes (${state.members.size})",
+        "Mascotas (${state.pets.size})",
+        "Vehículos (${state.vehicles.size})"
+    )
+    DomuxSectionTabs(tabs, tab) { tab = it }
+    when (tab) {
+        0 -> {
+            state.unit?.residents?.forEach { resident ->
+                Column {
+                    Text("Residente: ${resident.name} · ${resident.occupancyType ?: "residente"}")
+                    Row {
+                        TextButton(onClick = { navController.navigate("pqrs?residentId=${resident.id}") }) {
+                            Text("Crear PQRS a su nombre")
+                        }
+                        TextButton(onClick = { navController.navigate("reservations?residentId=${resident.id}") }) {
+                            Text("Crear reserva a su nombre")
+                        }
+                    }
                 }
             }
+            // Los parqueaderos y cuartos útiles se asignan en «Estructura de la unidad»; aquí solo se ven.
+            Text("Parqueadero: ${state.unit?.parkingIdentifier ?: "No registrado"}")
+            Text("Cuarto útil: ${state.unit?.storageIdentifier ?: "No registrado"}")
+            Text("Para cambiarlos, usa «Estructura de la unidad» en el menú.", style = MaterialTheme.typography.bodySmall)
+            DomuxCheckRow("Tiene seguro de mascotas", state.petInsurance, viewModel::setPetInsurance)
+            if (state.petInsurance) {
+                OutlinedTextField(
+                    state.petInsurer, viewModel::onPetInsurer,
+                    label = { Text("Aseguradora (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+        // Primero lo que ya está registrado; el formulario para agregar se abre solo cuando se pide.
+        1 -> {
+            Text("Integrantes del hogar", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+            if (state.members.isEmpty()) Text("Todavía no hay integrantes registrados.")
+            state.members.forEachIndexed { index, member ->
+                TextButton(onClick = { viewModel.removeMember(index) }) {
+                    Text("Quitar ${member.fullName} · ${relationshipLabel(member.relationship)}")
+                }
+            }
+            OpenableForm("Agregar integrante") { MemberForm(viewModel) }
+        }
+        2 -> {
+            Text("Mascotas", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+            if (state.pets.isEmpty()) Text("Todavía no hay mascotas registradas.")
+            state.pets.forEachIndexed { index, pet ->
+                TextButton(onClick = { viewModel.removePet(index) }) {
+                    Text("Quitar ${pet.name} · ${pet.species} · ${pet.healthSummary}")
+                }
+            }
+            OpenableForm("Agregar mascota") { PetForm(viewModel) }
+        }
+        else -> {
+            Text("Vehículos", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
+            if (state.vehicles.isEmpty()) Text("Todavía no hay vehículos registrados.")
+            state.vehicles.forEachIndexed { index, vehicle ->
+                TextButton(onClick = { viewModel.removeVehicle(index) }) {
+                    Text("Quitar ${vehicle.plate} · ${vehicle.makeModel}")
+                }
+            }
+            OpenableForm("Agregar vehículo") { VehicleForm(viewModel) }
         }
     }
-    // Los parqueaderos y cuartos útiles se asignan en «Estructura de la unidad»; aquí solo se ven.
-    Text("Parqueadero: ${state.unit?.parkingIdentifier ?: "No registrado"}")
-    Text("Cuarto útil: ${state.unit?.storageIdentifier ?: "No registrado"}")
-    Text("Para cambiarlos, usa «Estructura de la unidad» en el menú.", style = MaterialTheme.typography.bodySmall)
-    DomuxCheckRow("Tiene seguro de mascotas", state.petInsurance, viewModel::setPetInsurance)
-    if (state.petInsurance) {
-        OutlinedTextField(
-            state.petInsurer, viewModel::onPetInsurer,
-            label = { Text("Aseguradora (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth()
-        )
-    }
-
-    // Primero lo que ya está registrado; el formulario para agregar se abre solo cuando se pide.
-    Text("Integrantes del hogar", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-    state.members.forEachIndexed { index, member ->
-        TextButton(onClick = { viewModel.removeMember(index) }) {
-            Text("Quitar ${member.fullName} · ${relationshipLabel(member.relationship)}")
-        }
-    }
-    OpenableForm("Agregar integrante") { MemberForm(viewModel) }
-
-    Text("Mascotas", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-    state.pets.forEachIndexed { index, pet ->
-        TextButton(onClick = { viewModel.removePet(index) }) {
-            Text("Quitar ${pet.name} · ${pet.species} · ${pet.healthSummary}")
-        }
-    }
-    OpenableForm("Agregar mascota") { PetForm(viewModel) }
-
-    Text("Vehículos", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-    state.vehicles.forEachIndexed { index, vehicle ->
-        TextButton(onClick = { viewModel.removeVehicle(index) }) {
-            Text("Quitar ${vehicle.plate} · ${vehicle.makeModel}")
-        }
-    }
-    OpenableForm("Agregar vehículo") { VehicleForm(viewModel) }
 
     Button(
         onClick = { viewModel.save() },

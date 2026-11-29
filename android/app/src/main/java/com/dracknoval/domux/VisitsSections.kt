@@ -428,6 +428,7 @@ fun VisitsInsideDialog(visits: List<Visit>, onSeeList: () -> Unit, onDismiss: ()
 @Composable
 fun VisitRegistrationSection(
     modifier: Modifier,
+    initialType: String = "",
     busy: Boolean,
     onMessage: (String) -> Unit,
     onRegister: (request: RegisterVisitRequest, onSuccess: () -> Unit) -> Unit
@@ -435,7 +436,10 @@ fun VisitRegistrationSection(
     var resident by remember { mutableStateOf<ResidentSummary?>(null) }
     var visitorName by rememberSaveable { mutableStateOf("") }
     var visitorDocument by rememberSaveable { mutableStateOf("") }
-    var visitorType by rememberSaveable { mutableStateOf("visitante") }
+    // «Llegó alguien» deja elegido el tipo; sin él, es una visita.
+    var visitorType by rememberSaveable(initialType) {
+        mutableStateOf(initialType.takeIf { it in setOf("visitante", "domiciliario", "contratista") } ?: "visitante")
+    }
     // «dio» o «no»: el guardia siempre pide el documento y anota si la persona lo dio.
     var documentChoice by rememberSaveable { mutableStateOf("") }
     var photoUrl by remember { mutableStateOf<String?>(null) }
