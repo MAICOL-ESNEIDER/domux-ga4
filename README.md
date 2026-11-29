@@ -173,7 +173,7 @@ El archivo [`backend/.env.example`](backend/.env.example) lista todas las variab
 
 ## 8. Migraciones y semillas
 
-- **Migraciones.** La estructura de la base está en `backend/migrations/versions/` (20 migraciones de Alembic, en orden). El servidor las aplica solo al arrancar, igual en SQLite y en PostgreSQL; una base creada antes de las migraciones se completa sin perder datos. Las pruebas también las aplican desde cero cada vez que arman la aplicación. Para crear una migración nueva, sigue [`backend/migrations/README`](backend/migrations/README).
+- **Migraciones.** La estructura de la base está en `backend/migrations/versions/` (30 migraciones de Alembic, en orden). El servidor las aplica solo al arrancar, igual en SQLite y en PostgreSQL; una base creada antes de las migraciones se completa sin perder datos. Las pruebas también las aplican desde cero cada vez que arman la aplicación. Para crear una migración nueva, sigue [`backend/migrations/README`](backend/migrations/README).
 - **Semillas.** La primera vez que arranca con la base vacía, el servidor (`backend/seed.py`) crea las cuentas de prueba (administración, portería y dos residentes) y una unidad de ejemplo con su estructura. Si en `.env` no pusiste las contraseñas `SEED_*`, el servidor las crea al azar y las guarda, junto con los correos, en `backend/instance/demo_credentials.txt` (ese archivo no se sube a GitHub). Si pones o cambias una `SEED_*`, el servidor aplica la contraseña nueva al reiniciar a todas las cuentas de prueba de ese rol.
 - **Datos de prueba.** Después, el servidor agrega lo que falta para probar cada opción (`backend/demo_data.py`), sin borrar ni cambiar nada de lo que ya hay: quedan 17 usuarios (1 de administración, 4 guardias y 12 residentes en cuatro hogares, con propietarios, arrendatarios, propietarios que no viven ahí, adultos mayores y menores de edad), parqueaderos, cuartos útiles, vehículos, mascotas, comunicados, PQRS, reservas, paquetes, visitas, códigos QR y notificaciones. Se agregan una sola vez (queda una marca en el registro de auditoría) y solo en una base que tenga las cuentas de la semilla. Las cuentas nuevas usan la contraseña de su rol; los guardias nuevos empiezan sin PIN y se lo asigna la administración.
 - **Empezar de cero.** Con SQLite, detén el servidor y borra el archivo `domux.db` de `backend/instance/`; al arrancar de nuevo se crea la base y las semillas. Con PostgreSQL, usa una base nueva y vacía.
@@ -219,7 +219,7 @@ El APK queda en `android/app/build/outputs/apk/`.
 python -m unittest discover -s tests
 ```
 
-Son más de 1.200 pruebas automáticas: cada ruta con sus roles, las reglas de negocio, la web de administración, las copias de seguridad, los documentos legales y el contrato de la API. Por defecto usan una base SQLite en memoria, así que no tocan tu base.
+Son más de 1.700 pruebas automáticas: cada ruta con sus roles, las reglas de negocio, la web de administración, las copias de seguridad, los documentos legales y el contrato de la API. Por defecto usan una base SQLite en memoria, así que no tocan tu base.
 
 **En PostgreSQL.** Crea una base **vacía, solo para pruebas**, y dile a las pruebas cuál es:
 
@@ -240,7 +240,7 @@ ruff check . --select F,E9 --exclude migrations
 
 **Pipeline.** [`.github/workflows/ci.yml`](.github/workflows/ci.yml) corre con cada subida a las ramas principales y en cada pull request: Ruff, las pruebas con cobertura en SQLite y en PostgreSQL, `pip-audit` (librerías con fallas conocidas) y el armado del APK. También corre al subir una etiqueta de versión (`v1.0.0-rc.1`, `v1.0.0`); con la versión final (`v1.0.0`, sin guion) además exige que los ocho documentos legales estén vigentes (ver [`backend/legal/LEEME.md`](backend/legal/LEEME.md)).
 
-**App Android.** Todavía no tiene pruebas automáticas propias: el pipeline comprueba que compila y arma el APK, y las funciones se prueban a mano.
+**App Android.** Tiene pruebas automáticas en `android/app/src/test/`: comprueban el formato de la hora, la lectura de los códigos QR y las pantallas principales (con capturas, usando Roborazzi). Además, el pipeline comprueba que la app compila y arma el APK.
 
 ## 11. Despliegue
 
