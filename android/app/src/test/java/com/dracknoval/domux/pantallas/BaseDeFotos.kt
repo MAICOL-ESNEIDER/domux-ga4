@@ -17,6 +17,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.dracknoval.domux.AnnouncementsScreen
+import com.dracknoval.domux.ArrivalScreen
 import com.dracknoval.domux.CreateUserScreen
 import com.dracknoval.domux.DocumentsScreen
 import com.dracknoval.domux.HomeScreen
@@ -83,6 +84,14 @@ private val tabArg = navArgument("tab") {
     defaultValue = ""
 }
 private val searchArg = navArgument("search") {
+    type = NavType.StringType
+    defaultValue = ""
+}
+private val typeArg = navArgument("type") {
+    type = NavType.StringType
+    defaultValue = ""
+}
+private val filterArg = navArgument("filter") {
     type = NavType.StringType
     defaultValue = ""
 }
@@ -193,46 +202,53 @@ private fun GrafoDeLaApp(navegacion: NavHostController, rutaPedida: String) {
             AnnouncementsScreen(navegacion, initialTab = entry.arguments?.getString("tab").orEmpty())
         }
         composable(
-            "pqrs?residentId={residentId}&tab={tab}&search={search}",
+            "pqrs?residentId={residentId}&tab={tab}&search={search}&filter={filter}",
             arguments = listOf(
                 navArgument("residentId") {
                     type = NavType.IntType
                     defaultValue = -1
                 },
                 tabArg,
-                searchArg
+                searchArg,
+                filterArg
             )
         ) { entry ->
             PqrsScreen(
                 navegacion,
                 entry.arguments?.getInt("residentId")?.takeIf { it > 0 },
                 initialTab = entry.arguments?.getString("tab").orEmpty(),
-                initialSearch = entry.arguments?.getString("search").orEmpty()
+                initialSearch = entry.arguments?.getString("search").orEmpty(),
+                initialFilter = entry.arguments?.getString("filter").orEmpty()
             )
         }
         composable(
-            "reservations?residentId={residentId}&tab={tab}",
+            "reservations?residentId={residentId}&tab={tab}&filter={filter}",
             arguments = listOf(
                 navArgument("residentId") {
                     type = NavType.IntType
                     defaultValue = -1
                 },
-                tabArg
+                tabArg,
+                filterArg
             )
         ) { entry ->
             ReservationsScreen(
                 navegacion,
                 entry.arguments?.getInt("residentId")?.takeIf { it > 0 },
-                initialTab = entry.arguments?.getString("tab").orEmpty()
+                initialTab = entry.arguments?.getString("tab").orEmpty(),
+                initialFilter = entry.arguments?.getString("filter").orEmpty()
             )
         }
-        composable("registry?tab={tab}&search={search}", arguments = listOf(tabArg, searchArg)) { entry ->
+        composable("registry?tab={tab}&search={search}&filter={filter}&type={type}", arguments = listOf(tabArg, searchArg, filterArg, typeArg)) { entry ->
             RegistryScreen(
                 navegacion,
                 initialTab = entry.arguments?.getString("tab").orEmpty(),
-                initialSearch = entry.arguments?.getString("search").orEmpty()
+                initialSearch = entry.arguments?.getString("search").orEmpty(),
+                initialFilter = entry.arguments?.getString("filter").orEmpty(),
+                initialType = entry.arguments?.getString("type").orEmpty()
             )
         }
+        composable("arrival") { ArrivalScreen(navegacion) }
         composable("vehicles?tab={tab}&search={search}", arguments = listOf(tabArg, searchArg)) { entry ->
             VehiclesScreen(
                 navegacion,
