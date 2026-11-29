@@ -34,11 +34,12 @@
       </ul>
     {% endfor %}
     {# Quién entró, abajo del menú (como en el diseño aprobado). #}
-    <div class="sidebar-user">
-      <div class="user-card">
+    {# Cerrado por defecto: el menú gana espacio y las opciones de la cuenta salen al tocar el nombre. #}
+    <details class="sidebar-user">
+      <summary class="user-card">
         <span class="avatar" aria-hidden="true">{{ initials(web_user.full_name) }}</span>
         <span><strong>{{ web_user.full_name }}</strong><small>{{ role_labels.get(web_user.role, web_user.role) }}</small></span>
-      </div>
+      </summary>
       <div class="user-links">
         {% if page_exists("web.preferences") %}<a href="{{ url_for('web.preferences') }}">{{ icon("settings") }} Preferencias</a>{% endif %}
         <a href="{{ url_for('web.password_change') }}">Cambiar contraseña</a>
@@ -47,7 +48,7 @@
           <button type="submit">{{ icon("logout") }} Cerrar sesión</button>
         </form>
       </div>
-    </div>
+    </details>
   </nav>
 
   <div class="main">

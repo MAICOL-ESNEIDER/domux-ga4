@@ -74,9 +74,9 @@ fun hasNewMenu(): Boolean = quickCreateItems().isNotEmpty()
  * «+ Nuevo» (todos los roles, como en la web) abre un menú para crear algo sin pasar por el menú de abajo.
  */
 @Composable
-fun RowScope.DomuxQuickActions(navController: NavController) {
+fun RowScope.DomuxQuickActions(navController: NavController, showSearch: Boolean = true) {
     var menuOpen by remember { mutableStateOf(false) }
-    if (hasQuickActions()) {
+    if (showSearch && hasQuickActions()) {
         IconButton(onClick = { navController.navigate("search") { launchSingleTop = true } }) {
             Icon(painterResource(R.drawable.ic_search), contentDescription = "Buscar")
         }
@@ -86,7 +86,7 @@ fun RowScope.DomuxQuickActions(navController: NavController) {
             onClick = { menuOpen = true },
             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
             modifier = Modifier
-                .heightIn(min = 40.dp)
+                .heightIn(min = 48.dp)
                 .semantics { contentDescription = "Nuevo: crear algo" }
         ) {
             Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))

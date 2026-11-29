@@ -54,7 +54,7 @@ fun MoreScreen(navController: NavController) {
     val sessionVersion = Session.changeCount
     val title = if (Session.isResident) "Mi hogar" else "Más"
 
-    DomuxScreenScaffold(title = title, navController = navController) { padding ->
+    DomuxScreenScaffold(title = title, navController = navController, showQuickActions = false) { padding ->
         Column(
             Modifier
                 .fillMaxSize()
@@ -85,32 +85,40 @@ fun MoreScreen(navController: NavController) {
                 }
             }
 
-            DomuxCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(vertical = 6.dp)) {
-                    moreDestinations().forEach { destination ->
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 56.dp)
-                                .clickable(role = Role.Button) { navController.navigate(destination.route) }
-                                .padding(horizontal = 16.dp, vertical = 10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(16.dp)
-                        ) {
-                            Box(
-                                Modifier
-                                    .size(40.dp)
-                                    .background(DomuxColor.Selected, CircleShape),
-                                contentAlignment = Alignment.Center
+            moreGroups().forEach { (groupTitle, items) ->
+                Text(
+                    groupTitle,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = DomuxColor.TextMuted,
+                    modifier = Modifier.semantics { heading() }
+                )
+                DomuxCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(vertical = 6.dp)) {
+                        items.forEach { destination ->
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 56.dp)
+                                    .clickable(role = Role.Button) { navController.navigate(destination.route) }
+                                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(16.dp)
                             ) {
-                                Icon(
-                                    painterResource(destination.icon),
-                                    contentDescription = null,
-                                    tint = DomuxColor.Primary,
-                                    modifier = Modifier.size(22.dp)
-                                )
+                                Box(
+                                    Modifier
+                                        .size(40.dp)
+                                        .background(DomuxColor.Selected, CircleShape),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        painterResource(destination.icon),
+                                        contentDescription = null,
+                                        tint = DomuxColor.Primary,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
+                                Text(destination.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                             }
-                            Text(destination.label, style = MaterialTheme.typography.titleSmall, modifier = Modifier.weight(1f))
                         }
                     }
                 }

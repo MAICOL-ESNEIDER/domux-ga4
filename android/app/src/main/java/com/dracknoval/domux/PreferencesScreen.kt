@@ -51,7 +51,7 @@ fun PreferencesScreen(navController: NavController, viewModel: PreferencesViewMo
 
     LaunchedEffect(Unit) { viewModel.load(context) }
 
-    DomuxScreenScaffold(title = "Preferencias", navController = navController) { padding ->
+    DomuxScreenScaffold(title = "Preferencias", navController = navController, showQuickActions = false) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()

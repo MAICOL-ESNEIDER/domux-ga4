@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -16,6 +17,7 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -26,6 +28,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
@@ -60,7 +64,7 @@ fun UnitProfileScreen(
     val state by viewModel.state.collectAsState()
     LaunchedEffect(apartment) { viewModel.start(apartment) }
 
-    DomuxScreenScaffold(title = "Ficha del apartamento $apartment", navController = navController) { padding ->
+    DomuxScreenScaffold(title = "Ficha del apartamento $apartment", navController = navController, showQuickActions = false) { padding ->
         Column(Modifier.fillMaxSize().padding(padding)) {
             // El aviso queda fijo arriba: se ve aunque la persona esté abajo, en los formularios.
             DomuxMessageBanner(
@@ -114,35 +118,51 @@ private fun AdminUnitEditor(state: UnitProfileUiState, viewModel: UnitProfileVie
         )
     }
 
-    Text("Integrantes del hogar", style = MaterialTheme.typography.titleMedium)
-    MemberForm(viewModel)
+    // Primero lo que ya está registrado; el formulario para agregar se abre solo cuando se pide.
+    Text("Integrantes del hogar", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
     state.members.forEachIndexed { index, member ->
         TextButton(onClick = { viewModel.removeMember(index) }) {
             Text("Quitar ${member.fullName} · ${relationshipLabel(member.relationship)}")
         }
     }
+    OpenableForm("Agregar integrante") { MemberForm(viewModel) }
 
-    Text("Mascotas", style = MaterialTheme.typography.titleMedium)
-    PetForm(viewModel)
+    Text("Mascotas", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
     state.pets.forEachIndexed { index, pet ->
         TextButton(onClick = { viewModel.removePet(index) }) {
             Text("Quitar ${pet.name} · ${pet.species} · ${pet.healthSummary}")
         }
     }
+    OpenableForm("Agregar mascota") { PetForm(viewModel) }
 
-    Text("Vehículos", style = MaterialTheme.typography.titleMedium)
-    VehicleForm(viewModel)
+    Text("Vehículos", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
     state.vehicles.forEachIndexed { index, vehicle ->
         TextButton(onClick = { viewModel.removeVehicle(index) }) {
             Text("Quitar ${vehicle.plate} · ${vehicle.makeModel}")
         }
     }
+    OpenableForm("Agregar vehículo") { VehicleForm(viewModel) }
 
     Button(
         onClick = { viewModel.save() },
         enabled = !state.busy && !state.loading && state.unit != null,
         modifier = Modifier.fillMaxWidth()
     ) { Text(if (state.busy) "Guardando..." else "Guardar ficha del apartamento") }
+}
+
+/** Un formulario que empieza cerrado detrás de un botón: la ficha no queda llena de campos. */
+@Composable
+private fun OpenableForm(label: String, form: @Composable () -> Unit) {
+    var open by rememberSaveable(label) { mutableStateOf(false) }
+    if (!open) {
+        OutlinedButton(
+            onClick = { open = true },
+            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+        ) { Text(label) }
+    } else {
+        form()
+        TextButton(onClick = { open = false }) { Text("Cerrar formulario") }
+    }
 }
 
 // Los formularios guardan lo que se va escribiendo solo mientras la pantalla está abierta (también

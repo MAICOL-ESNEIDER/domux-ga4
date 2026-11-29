@@ -124,11 +124,11 @@ fun RegistryScreen(
     val allTabs = when {
         Session.isResident -> listOf("Mis paquetes", "Mis visitas", "Código QR")
         Session.isGuard -> listOf(
-            "Paquetes", "Registrar paquete", "Visitas", "Registrar visita", "Ingreso por QR", "Esperados"
+            "Paquetes", "Registrar paquete", "Visitas", "Registrar visita", "Por QR", "Esperados"
         )
         // La administración consulta las visitas de los residentes, pero no las registra (ADR-015):
         // solo anuncia técnicos y contratistas para las zonas comunes y los paquetes de la unidad.
-        else -> listOf("Paquetes", "Paquete para la unidad", "Visitas", "", "", "Técnicos esperados")
+        else -> listOf("Paquetes", "Para la unidad", "Visitas", "", "", "Técnicos")
     }
     // Las pestañas que se ven (su número en allTabs): el guardia solo ve las de la sección abierta.
     val visibleTabs = when {
@@ -162,7 +162,9 @@ fun RegistryScreen(
             if (visibleTabs.size > 1) {
                 DomuxSectionTabs(visibleTabs.map { allTabs[it] }, visibleTabs.indexOf(tab)) { selectedTab = visibleTabs[it] }
             }
-            if (Session.isGuard) {
+            // El botón de escanear solo va en la lista de visitas: en paquetes la lista ya trae el suyo,
+            // y en «Ingreso por QR» y en los formularios de registro estorbaría.
+            if (Session.isGuard && tab == 2) {
                 OutlinedButton(
                     onClick = { launchAnyScanner() },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -174,7 +176,7 @@ fun RegistryScreen(
             if (visits.message.isNotBlank()) {
                 DomuxMessageBanner(visits.message, visits.messageIsError) { visitsVm.dismissMessage() }
             }
-            if (Session.isGuard) {
+            if (Session.isGuard && (tab == 0 || tab == 2)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically

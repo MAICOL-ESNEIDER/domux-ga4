@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -320,10 +321,17 @@ private fun ReservationReplyBox(
     var mediaUrl by remember(reservation.id, count) { mutableStateOf<String?>(null) }
     var mediaType by remember(reservation.id, count) { mutableStateOf<String?>(null) }
     var mediaName by remember(reservation.id, count) { mutableStateOf<String?>(null) }
+    // El cuadro de mensaje se abre solo cuando se necesita: así la tarjeta no queda llena de campos.
+    var open by remember(reservation.id, count) { mutableStateOf(false) }
+    val other = if (Session.isAdmin) "el residente" else "administración"
+    if (!open) {
+        TextButton(onClick = { open = true }) { Text("Escribir a $other") }
+        return
+    }
     OutlinedTextField(
         value = reply,
         onValueChange = { reply = it },
-        label = { Text("Mensaje para ${if (Session.isAdmin) "el residente" else "administración"}") },
+        label = { Text("Mensaje para $other") },
         modifier = Modifier.fillMaxWidth()
     )
     MediaAttachmentPicker(
@@ -338,16 +346,20 @@ private fun ReservationReplyBox(
         askDownloadPermission = true,
         onClear = { mediaUrl = null; mediaType = null; mediaName = null }
     )
-    TextButton(
-        enabled = !busy,
-        onClick = {
-            if (reply.isBlank() && mediaUrl == null) {
-                onNotice("Escribe un mensaje o adjunta un archivo.")
-            } else {
-                onSend(reply.trim().ifEmpty { null }, mediaUrl, mediaType)
-            }
-        }
-    ) { Text("Enviar mensaje") }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Button(
+            enabled = !busy,
+            onClick = {
+                if (reply.isBlank() && mediaUrl == null) {
+                    onNotice("Escribe un mensaje o adjunta un archivo.")
+                } else {
+                    onSend(reply.trim().ifEmpty { null }, mediaUrl, mediaType)
+                }
+            },
+            modifier = Modifier.heightIn(min = 48.dp)
+        ) { Text("Enviar mensaje") }
+        TextButton(onClick = { open = false }) { Text("Cancelar") }
+    }
 }
 
 // ---------------------------------------------------------------------------

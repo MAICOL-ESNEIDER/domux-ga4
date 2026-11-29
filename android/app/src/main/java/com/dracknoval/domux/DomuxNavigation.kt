@@ -67,10 +67,10 @@ fun moreDestinations(): List<DomuxDestination> = when {
         Announcements,
         Vehicles,
         DomuxDestination("Usuarios", "createUser", R.drawable.ic_group),
-        DomuxDestination("Estructura de la unidad", "structure", R.drawable.ic_building),
         Documents,
+        DomuxDestination("Estructura de la unidad", "structure", R.drawable.ic_building),
         DomuxDestination("Reglas de la unidad", "unitRules", R.drawable.ic_settings),
-        DomuxDestination("Datos de la unidad y zonas", "unitAndZones", R.drawable.ic_building),
+        DomuxDestination("Datos de la unidad y zonas", "unitAndZones", R.drawable.ic_info),
         Notifications,
         Preferences,
         Legal
@@ -88,6 +88,27 @@ fun moreDestinations(): List<DomuxDestination> = when {
         Preferences,
         Legal
     )
+}
+
+/**
+ * «Más» con títulos: lo mismo que [moreDestinations], partido en bloques para que la lista larga
+ * se lea de un vistazo (lo que se hace a diario, la unidad y la cuenta de la persona).
+ */
+fun moreGroups(): List<Pair<String, List<DomuxDestination>>> {
+    val all = moreDestinations()
+    val account = setOf(Notifications.label, Preferences.label, Legal.label)
+    val unit = setOf("Estructura de la unidad", "Reglas de la unidad", "Datos de la unidad y zonas")
+    val own = all.filter { it.label !in account && it.label !in unit }
+    val ownTitle = when {
+        Session.isAdmin -> "Gestión del conjunto"
+        Session.isGuard -> "Mi turno y consultas"
+        else -> "Mi hogar"
+    }
+    return listOf(
+        ownTitle to own,
+        "La unidad" to all.filter { it.label in unit },
+        "Mi cuenta" to all.filter { it.label in account }
+    ).filter { it.second.isNotEmpty() }
 }
 
 /**
