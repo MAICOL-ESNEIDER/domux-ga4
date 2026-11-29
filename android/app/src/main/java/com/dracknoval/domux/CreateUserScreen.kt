@@ -331,6 +331,7 @@ private fun AdvancedFilters(filters: UserFilters, viewModel: UsersViewModel) {
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun UserCard(user: UserData, viewModel: UsersViewModel, navController: NavController) {
     DomuxCard(Modifier.fillMaxWidth()) {
@@ -356,7 +357,8 @@ private fun UserCard(user: UserData, viewModel: UsersViewModel, navController: N
             if (user.role == "GUARD") {
                 Text(if (user.hasPin) "PIN de turno: asignado" else "PIN de turno: sin asignar")
             }
-            Row(Modifier.horizontalScroll(rememberScrollState())) {
+            // Los botones pasan a otra fila si no caben (antes se cortaban a la derecha y había que deslizar).
+            FlowRow(verticalArrangement = Arrangement.spacedBy(0.dp)) {
                 TextButton(onClick = { viewModel.startEdit(user) }) { Text("Editar") }
                 if (user.contactPendingVerification) {
                     TextButton(onClick = { viewModel.verifyContact(user) }) { Text("Ya lo verifiqué") }

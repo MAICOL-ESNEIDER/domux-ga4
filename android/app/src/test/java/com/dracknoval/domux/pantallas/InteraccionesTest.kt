@@ -84,8 +84,9 @@ class InteraccionesTest : BaseDeFotos() {
 
     @Test
     fun nuevo_de_porteria_abre_el_menu_y_lleva_a_registrar_una_visita() {
+        // En el inicio de portería no hay «+ Nuevo»: las fichas de la pantalla ya son esos atajos.
         entrarComo(Roles.PORTERIA)
-        abrir("home")
+        abrir("vehicles")
         compose.onNodeWithContentDescription("Nuevo: crear algo").performClick()
         compose.waitForIdle()
         listOf("Visita", "Paquete", "Entrada de vehículo").forEach {
@@ -116,8 +117,9 @@ class InteraccionesTest : BaseDeFotos() {
 
     @Test
     fun la_lupa_abre_el_buscador() {
+        // En el inicio no hay lupa arriba: ya tiene su propia caja de búsqueda.
         entrarComo(Roles.ADMINISTRACION)
-        abrir("home")
+        abrir("pqrs")
         compose.onNodeWithContentDescription("Buscar").performClick()
         compose.waitForIdle()
         assertEquals("search", rutaActual())

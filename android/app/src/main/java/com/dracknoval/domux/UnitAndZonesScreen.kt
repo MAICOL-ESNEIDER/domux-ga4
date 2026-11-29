@@ -183,7 +183,7 @@ fun UnitAndZonesScreen(navController: NavController, viewModel: UnitAndZonesView
     var creating by remember { mutableStateOf(false) }
     var retiring by remember { mutableStateOf<CommonArea?>(null) }
 
-    DomuxScreenScaffold(title = "Datos de la unidad y zonas", navController = navController) { padding ->
+    DomuxScreenScaffold(title = "Datos de la unidad y zonas", navController = navController, showQuickActions = false) { padding ->
         Column(
             Modifier
                 .fillMaxSize()

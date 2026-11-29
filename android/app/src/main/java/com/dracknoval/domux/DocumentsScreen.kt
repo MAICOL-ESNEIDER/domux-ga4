@@ -47,7 +47,7 @@ fun DocumentsScreen(navController: NavController, viewModel: DocumentsViewModel 
     val groups = groupDocuments(state.documents, state.categories)
     val audienceNames = state.audiences.associate { it.key to it.label }
 
-    DomuxScreenScaffold(title = "Documentos de la unidad", navController = navController) { padding ->
+    DomuxScreenScaffold(title = "Documentos de la unidad", navController = navController, showQuickActions = false) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()

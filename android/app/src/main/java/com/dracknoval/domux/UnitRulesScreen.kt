@@ -75,7 +75,7 @@ private val ruleGroups = listOf(
 fun UnitRulesScreen(navController: NavController, viewModel: UnitRulesViewModel = viewModel()) {
     val state by viewModel.state.collectAsState()
 
-    DomuxScreenScaffold(title = "Reglas de la unidad", navController = navController) { padding ->
+    DomuxScreenScaffold(title = "Reglas de la unidad", navController = navController, showQuickActions = false) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()

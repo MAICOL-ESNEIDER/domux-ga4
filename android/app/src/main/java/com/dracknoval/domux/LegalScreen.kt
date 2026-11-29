@@ -46,7 +46,7 @@ fun LegalScreen(navController: NavController, slug: String, viewModel: LegalView
     val signedIn = !Session.token.isNullOrBlank()
     val document = state.document
 
-    DomuxScreenScaffold(title = "Legal y privacidad", navController = navController, showMenu = signedIn) { padding ->
+    DomuxScreenScaffold(title = "Legal y privacidad", navController = navController, showMenu = signedIn, showQuickActions = false) { padding ->
         Column(
             Modifier
                 .fillMaxSize()

@@ -30,7 +30,7 @@ import com.dracknoval.domux.data.NotificationItem
 fun NotificationsScreen(navController: NavController, viewModel: NotificationsViewModel = viewModel()) {
     val state by viewModel.state.collectAsState()
 
-    DomuxScreenScaffold(title = "Notificaciones", navController = navController) { padding ->
+    DomuxScreenScaffold(title = "Notificaciones", navController = navController, showQuickActions = false) { padding ->
         Column(
             Modifier
                 .fillMaxSize()

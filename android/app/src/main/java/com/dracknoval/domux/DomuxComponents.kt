@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -563,6 +564,8 @@ fun DomuxScreenScaffold(
     showMenu: Boolean = true,
     // La administración y la portería ven arriba la lupa del buscador y el botón «+ Nuevo».
     showQuickActions: Boolean = true,
+    // La lupa se quita donde la pantalla ya trae su propia caja de búsqueda (el inicio).
+    showSearchAction: Boolean = true,
     content: @Composable (PaddingValues) -> Unit
 ) {
     // Se lee para que el menú se vuelva a dibujar si cambian los datos de la sesión (por ejemplo,
@@ -598,7 +601,7 @@ fun DomuxScreenScaffold(
                 },
                 actions = {
                     actions()
-                    if (showMenu && showQuickActions && (hasQuickActions() || hasNewMenu())) DomuxQuickActions(navController)
+                    if (showMenu && showQuickActions && (hasQuickActions() || hasNewMenu())) DomuxQuickActions(navController, showSearchAction)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = DomuxColor.Deep,
@@ -615,7 +618,11 @@ fun DomuxScreenScaffold(
         if (showMenu && wide) {
             Row(Modifier.fillMaxSize()) {
                 DomuxRail(destinations, selected, navController, Modifier.padding(top = innerPadding.calculateTopPadding()))
-                Box(Modifier.weight(1f)) { content(innerPadding) }
+                // En una pantalla ancha el contenido no se estira de lado a lado: se queda en una
+                // columna cómoda de leer (como recomienda Material para tablets) y centrada.
+                Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
+                    Box(Modifier.widthIn(max = 840.dp).fillMaxHeight()) { content(innerPadding) }
+                }
             }
         } else {
             content(innerPadding)
@@ -636,7 +643,17 @@ private fun DomuxBottomBar(
                 selected = destination == selected,
                 onClick = { if (destination != selected) navController.openMainDestination(destination.route) },
                 icon = { Icon(painterResource(destination.icon), contentDescription = null) },
-                label = { Text(destination.label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                label = {
+                    Text(
+                        destination.label,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        // Los nombres largos («Comunicados») bajan un poco de tamaño para no cortarse con puntos suspensivos.
+                        style = MaterialTheme.typography.labelSmall.let {
+                            if (destination.label.length > 9) it.copy(fontSize = 10.sp, letterSpacing = 0.sp) else it
+                        }
+                    )
+                },
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = DomuxColor.Primary,
                     selectedTextColor = DomuxColor.TextBright,

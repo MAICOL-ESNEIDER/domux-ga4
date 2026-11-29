@@ -98,7 +98,7 @@ fun isToday(moment: String?, today: String = colombiaToday()): Boolean = moment?
 @Composable
 fun GuardActivityScreen(navController: NavController, viewModel: GuardActivityViewModel = viewModel()) {
     val state by viewModel.state.collectAsState()
-    DomuxScreenScaffold(title = "Entradas y entregas de hoy", navController = navController) { padding ->
+    DomuxScreenScaffold(title = "Entradas y entregas de hoy", navController = navController, showQuickActions = false) { padding ->
         Column(
             Modifier
                 .fillMaxSize()

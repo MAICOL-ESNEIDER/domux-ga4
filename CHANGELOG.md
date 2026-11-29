@@ -270,6 +270,14 @@ administración.
 
 ### Cambiado
 
+**Diseño más limpio y simple por rol (app y web)**
+- Se revisaron todas las pantallas de los tres roles con criterios claros (ver `docs/diseno/criterios-por-rol.md`): botones táctiles de al menos 48 dp, una sola ruta para cada función, menos botones repetidos y lo poco usado escondido hasta que se necesita. No se cambió ningún color.
+- App: los botones «+ Nuevo» y la lupa solo aparecen donde sirven (inicio y listas), no en pantallas de ajustes, documentos, avisos, reglas o perfil. Portería ya no muestra «+ Nuevo» en el inicio porque sus accesos grandes ya cubren esas acciones.
+- App: el menú «Más» del administrador quedó agrupado por tema, con un icono propio para «Datos de la unidad y zonas». En Registro, el botón de escanear solo sale en la pestaña de visitas y la fila del turno de portería solo donde se usa.
+- App: en Reservas la caja de respuesta empieza cerrada; en Perfil de la unidad las listas van antes que los formularios, que se abren al tocarlos; el contenido se centra y se limita a 840 dp en pantallas anchas.
+- Web: el menú lateral deja de tapar opciones en pantallas bajas, los datos de la cuenta se abren al tocar el nombre, los textos más pequeños subieron a 12,5 px o más y los botones y enlaces de las tablas son más grandes para tocarlos.
+
+
 - Se quitaron de la app y la web los avisos que decían que algo llegaría «en la versión completa» o que era «de demostración». En los textos legales, el aviso del principio ahora dice que lo preparó el equipo de DOMUX, que no es asesoría legal y que la unidad debe revisarlo con su asesor jurídico.- El Excel se maneja solo en la web de administración; la app no guarda archivos en el celular.
 - PQRS: en una queja, un reclamo o un daño hay que decir cuándo pasó (fecha obligatoria, hora opcional; solo de hoy hacia atrás), en la app y en el servidor. La fecha y hora en que se radica la PQRS se guardan solas en todas. La tarjeta muestra «Radicado: …».
 

@@ -128,6 +128,9 @@ fun HomeScreen(navController: NavController, viewModel: HomeViewModel = viewMode
         title = if (Session.isGuard) "Portería" else "Inicio",
         navController = navController,
         showBackButton = false,
+        showSearchAction = false,
+        // En portería las fichas de abajo ya son los atajos de «+ Nuevo» (visita, paquete, vehículo).
+        showQuickActions = !Session.isGuard,
         actions = { NotificationBell(state.unreadCount) { viewModel.openNotifications() } }
     ) { innerPadding ->
         Column(
@@ -602,8 +605,8 @@ private val guardActions = listOf(
     GuardAction(R.drawable.ic_qr_scan, "Escanear código", "QR de una visita o código de entrega de un paquete", "registry?tab=escanear"),
     GuardAction(R.drawable.ic_package, "Recibir paquete", "Con foto y transportadora", "registry?tab=registrar-paquete"),
     GuardAction(R.drawable.ic_check_circle, "Entregar paquete", "Con el código de entrega", "registry?tab=paquetes"),
-    GuardAction(R.drawable.ic_car, "Entrada de vehículo", "Placa y parqueadero", "vehicles"),
-    GuardAction(R.drawable.ic_car, "Salida de vehículo", "Libera el parqueadero", "vehicles"),
+    // Entrada y salida de vehículos abren la misma pantalla: una sola ficha, no dos iguales.
+    GuardAction(R.drawable.ic_car, "Vehículos", "Entrada, salida y parqueaderos", "vehicles"),
     GuardAction(R.drawable.ic_schedule, "Entradas y entregas", "Todo lo de hoy en la portería", "activity")
 )
 
