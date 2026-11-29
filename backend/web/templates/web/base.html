@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="robots" content="noindex, nofollow">
+  <meta name="description" content="{% block meta_description %}DOMUX: administración de conjuntos residenciales. Paquetes, visitas, reservas, PQRS y comunicados en un solo lugar.{% endblock %}">
   <title>{% block title %}{{ page_title or "Administración" }}{% endblock %} · DOMUX</title>
   <link rel="icon" type="image/png" href="{{ url_for('web.static', filename='img/favicon.png') }}">
   <link rel="stylesheet" href="{{ url_for('web.static', filename='domux.css') }}">
@@ -80,13 +81,22 @@
       {% endif %}
     </header>
     <main id="contenido" tabindex="-1">
+    {# Migas de pan: dónde estás y cómo volver al inicio. En el inicio mismo no hace falta. #}
+    {% if page_title and request.endpoint != "web.panel" %}
+    <nav class="breadcrumbs" aria-label="Ruta de navegación">
+      <ol>
+        <li><a href="{{ url_for('web.panel') }}">Inicio</a></li>
+        <li aria-current="page">{{ page_title }}</li>
+      </ol>
+    </nav>
+    {% endif %}
     {# Solo tras entrar con «Recordar mi correo»: domux.js guarda el correo y el nombre en este navegador. #}
     {% if recordar_cuenta %}<div hidden data-recordar-cuenta data-correo="{{ recordar_cuenta.correo }}" data-nombre="{{ recordar_cuenta.nombre }}"></div>{% endif %}
 {% else %}
 {# Sin sesión: el logo y el nombre de DOMUX quedan siempre en la esquina y llevan a la presentación. #}
 <header class="public-bar">
   <a class="public-brand" href="{{ url_for('root') }}">
-    <img src="{{ url_for('web.static', filename='img/domux-logo.png') }}" alt="" width="36" height="36">
+    <img src="{{ url_for('web.static', filename='img/domux-logo-96.png') }}" alt="" width="36" height="36">
     <span><strong>DOMUX</strong><small>Administración de conjuntos residenciales</small></span>
   </a>
 </header>

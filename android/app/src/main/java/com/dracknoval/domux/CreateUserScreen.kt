@@ -64,9 +64,8 @@ fun CreateUserScreen(
         ) {
             DomuxSectionTabs(
                 listOf("Usuarios (${state.total})", "Crear usuario"),
-                state.selectedTab,
-                viewModel::selectTab
-            )
+                state.selectedTab
+            ) { viewModel.selectTab(it) }
             DomuxMessageBanner(state.message, state.messageIsError) { viewModel.dismissMessage() }
             when (state.selectedTab) {
                 0 -> UsersList(state, viewModel, navController)
