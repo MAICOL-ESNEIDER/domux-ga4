@@ -94,7 +94,7 @@ class InteraccionesTest : BaseDeFotos() {
         }
         opcionDelMenu("Visita").performClick()
         compose.waitForIdle()
-        assertEquals("registry?tab={tab}&search={search}", rutaActual())
+        assertEquals("registry?tab={tab}&search={search}&filter={filter}&type={type}", rutaActual())
         assertEquals("registrar-visita", argumentoActual("tab"))
         sacarFoto("interaccion-04-nuevo-abre-registrar-visita")
     }
@@ -110,7 +110,7 @@ class InteraccionesTest : BaseDeFotos() {
         }
         opcionDelMenu("Reserva de zona común").performClick()
         compose.waitForIdle()
-        assertEquals("reservations?residentId={residentId}&tab={tab}", rutaActual())
+        assertEquals("reservations?residentId={residentId}&tab={tab}&filter={filter}", rutaActual())
         assertEquals("nueva", argumentoActual("tab"))
         sacarFoto("interaccion-06-nuevo-del-residente-abre-reserva")
     }
