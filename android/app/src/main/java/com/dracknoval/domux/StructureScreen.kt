@@ -113,7 +113,8 @@ fun StructureScreen(
             }
             DomuxSectionTabs(
                 listOf("Torres", "Apartamentos", "Parqueaderos", "Cuartos útiles"),
-                selectedTab
+                selectedTab,
+                wrap = true
             ) { selectedTab = it }
             DomuxMessageBanner(state.message, state.messageIsError) { viewModel.dismissMessage() }
             if (state.loading || state.busy) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())

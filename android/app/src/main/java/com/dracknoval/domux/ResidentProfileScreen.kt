@@ -17,6 +17,9 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -121,51 +124,64 @@ private fun ProfileSummary(profile: UserData) {
     }
 }
 
-/** Lo que la unidad tiene registrado del hogar, solo para leer (Mi perfil y la ficha del residente). */
+/**
+ * Lo que la unidad tiene registrado del hogar, solo para leer (Mi perfil y la ficha del residente).
+ * Va en pestañas (Resumen, Integrantes, Mascotas y Vehículos) para que no sea una lista larga.
+ */
 @Composable
 internal fun HouseholdSummary(unit: ResidentialUnitData) {
-    Text("Información del hogar", style = MaterialTheme.typography.titleLarge)
-    DomuxCard(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            unit.residents.forEach { resident ->
-                Text("${resident.name} · ${resident.occupancyType ?: "residente"}", style = MaterialTheme.typography.titleSmall)
+    var tab by rememberSaveable { mutableStateOf(0) }
+    val tabs = listOf(
+        "Resumen",
+        "Integrantes (${unit.members.size})",
+        "Mascotas (${unit.pets.size})",
+        "Vehículos (${unit.vehicles.size})"
+    )
+    Text("Información del hogar", style = MaterialTheme.typography.titleLarge, modifier = Modifier.semantics { heading() })
+    DomuxSectionTabs(tabs, tab) { tab = it }
+    when (tab) {
+        0 -> DomuxCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                unit.residents.forEach { resident ->
+                    Text("${resident.name} · ${resident.occupancyType ?: "residente"}", style = MaterialTheme.typography.titleSmall)
+                }
+                Text("Parqueadero: ${unit.parkingIdentifier ?: "No registrado"}")
+                Text("Cuarto útil: ${unit.storageIdentifier ?: "No registrado"}")
+                Text("Seguro de mascotas: ${if (unit.petInsurance) unit.petInsurer ?: "Sí" else "No"}")
             }
-            Text("Parqueadero: ${unit.parkingIdentifier ?: "No registrado"}")
-            Text("Cuarto útil: ${unit.storageIdentifier ?: "No registrado"}")
-            Text("Seguro de mascotas: ${if (unit.petInsurance) unit.petInsurer ?: "Sí" else "No"}")
         }
-    }
-    if (unit.members.isNotEmpty()) {
-        Text("Integrantes", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-        unit.members.forEach { member ->
-            DomuxCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(member.fullName, style = MaterialTheme.typography.titleSmall)
-                    Text("Parentesco: ${member.otherRelationship ?: relationshipLabel(member.relationship)}")
-                    Text("Fecha de nacimiento: ${member.birthDate}")
+        1 -> {
+            if (unit.members.isEmpty()) Text("No hay integrantes registrados.", color = DomuxColor.TextMuted)
+            unit.members.forEach { member ->
+                DomuxCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(member.fullName, style = MaterialTheme.typography.titleSmall)
+                        Text("Parentesco: ${member.otherRelationship ?: relationshipLabel(member.relationship)}")
+                        Text("Fecha de nacimiento: ${member.birthDate}")
+                    }
                 }
             }
         }
-    }
-    if (unit.pets.isNotEmpty()) {
-        Text("Mascotas", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-        unit.pets.forEach { pet ->
-            DomuxCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
-                    Text(pet.name, style = MaterialTheme.typography.titleSmall)
-                    Text("${pet.species} · ${pet.breed} · ${pet.ageYears} años")
-                    Text(pet.healthSummary, style = MaterialTheme.typography.bodySmall, color = DomuxColor.TextMuted)
+        2 -> {
+            if (unit.pets.isEmpty()) Text("No hay mascotas registradas.", color = DomuxColor.TextMuted)
+            unit.pets.forEach { pet ->
+                DomuxCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text(pet.name, style = MaterialTheme.typography.titleSmall)
+                        Text("${pet.species} · ${pet.breed} · ${pet.ageYears} años")
+                        Text(pet.healthSummary, style = MaterialTheme.typography.bodySmall, color = DomuxColor.TextMuted)
+                    }
                 }
             }
         }
-    }
-    if (unit.vehicles.isNotEmpty()) {
-        Text("Vehículos", style = MaterialTheme.typography.titleMedium, modifier = Modifier.semantics { heading() })
-        unit.vehicles.forEach { vehicle ->
-            DomuxCard(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
-                    Text("${vehicle.type} ${vehicle.plate}", style = MaterialTheme.typography.titleSmall)
-                    Text("${vehicle.makeModel} · ${vehicle.year}")
+        else -> {
+            if (unit.vehicles.isEmpty()) Text("No hay vehículos registrados.", color = DomuxColor.TextMuted)
+            unit.vehicles.forEach { vehicle ->
+                DomuxCard(Modifier.fillMaxWidth()) {
+                    Column(Modifier.padding(12.dp)) {
+                        Text("${vehicle.type} ${vehicle.plate}", style = MaterialTheme.typography.titleSmall)
+                        Text("${vehicle.makeModel} · ${vehicle.year}")
+                    }
                 }
             }
         }

@@ -277,6 +277,14 @@ administración.
 - App: en Reservas la caja de respuesta empieza cerrada; en Perfil de la unidad las listas van antes que los formularios, que se abren al tocarlos; el contenido se centra y se limita a 840 dp en pantallas anchas.
 - Web: el menú lateral deja de tapar opciones en pantallas bajas, los datos de la cuenta se abren al tocar el nombre, los textos más pequeños subieron a 12,5 px o más y los botones y enlaces de las tablas son más grandes para tocarlos.
 
+**Flujos más cortos por rol (app y web)**
+- App: en Notificaciones, cada aviso se puede tocar y abre la pantalla de lo que avisa (paquete, visita, PQRS, reserva, comunicado, vehículo o documento). Cada tarjeta dice «Ver …» para que se note que es tocable.
+- App, administrador: las tarjetas del inicio abren la lista ya filtrada (PQRS abiertas, reservas por aprobar, paquetes en portería). En Reservas hay filtros «Por aprobar» y «Ver archivadas».
+- App, portería: botón grande «Llegó alguien» con la pantalla «¿Qué llegó?» (visita, domicilio, contratista o paquete) que abre el registro con el tipo ya elegido. Se quitaron del inicio los dos accesos que repetían eso.
+- App, residente: «Mi hogar» y la ficha del apartamento del administrador se dividen en pestañas (Resumen, Integrantes, Mascotas, Vehículos); las reservas muestran un resumen y los detalles y acciones se abren al tocar; el inicio tiene «Ver mis visitas» y «Ver mis paquetes».
+- App, administrador: en Usuarios, las acciones poco usadas pasan al menú «Más acciones»; en Estructura las pestañas bajan de renglón en vez de esconderse.
+- Web: migas de pan (Inicio › página), logo más liviano (de 57 KB a 12 KB), descripción de la página para buscadores, tabla de documentos que se apila en el celular y enlaces y botones de al menos 40 px. Elementos táctiles chicos: de 318 a 17 en PC y de 355 a 10 en celular.
+
 
 - Se quitaron de la app y la web los avisos que decían que algo llegaría «en la versión completa» o que era «de demostración». En los textos legales, el aviso del principio ahora dice que lo preparó el equipo de DOMUX, que no es asesoría legal y que la unidad debe revisarlo con su asesor jurídico.- El Excel se maneja solo en la web de administración; la app no guarda archivos en el celular.
 - PQRS: en una queja, un reclamo o un daño hay que decir cuándo pasó (fecha obligatoria, hora opcional; solo de hoy hacia atrás), en la app y en el servidor. La fecha y hora en que se radica la PQRS se guardan solas en todas. La tarjeta muestra «Radicado: …».

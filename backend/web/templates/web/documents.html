@@ -23,7 +23,7 @@
 {% if documents %}
 <section class="card" aria-label="Documentos publicados">
   <div class="table-wrap">
-    <table>
+    <table class="table-stack">
       <caption class="sr-only">Documentos publicados</caption>
       <thead>
         <tr>
@@ -41,10 +41,10 @@
             <div class="badges">{{ badge(item.categoryLabel) }}</div>
             {% if item.description %}<p class="muted">{{ item.description }}</p>{% endif %}
           </td>
-          <td>
+          <td data-label="Quién lo ve">
             {% if item.audienceNames %}{{ item.audienceNames|join(", ") }}{% else %}{{ badge("Solo la administración", "progress") }}{% endif %}
           </td>
-          <td>
+          <td data-label="Archivo">
             {{ "PDF" if item.kind == "pdf" else "Imagen" }} · {{ item.size }}
             <span class="help">Subido el {{ item.created }}{% if item.uploadedByName %} por {{ item.uploadedByName }}{% endif %}</span>
           </td>

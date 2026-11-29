@@ -1,5 +1,6 @@
 package com.dracknoval.domux
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -21,6 +22,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import com.dracknoval.domux.data.NotificationItem
+import com.dracknoval.domux.ui.theme.DomuxColor
 
 /**
  * Bandeja de notificaciones (HU-064). La pantalla solo dibuja: los datos y las acciones están en
@@ -60,7 +62,10 @@ fun NotificationsScreen(navController: NavController, viewModel: NotificationsVi
                 )
                 else -> LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(state.visible, key = { it.id }) { item ->
-                        NotificationCard(item)
+                        val route = notificationRoute(item.type)
+                        NotificationCard(item, route) {
+                            if (route != null) navController.navigate(route) { launchSingleTop = true }
+                        }
                     }
                 }
             }
@@ -68,9 +73,36 @@ fun NotificationsScreen(navController: NavController, viewModel: NotificationsVi
     }
 }
 
+/**
+ * La pantalla a la que lleva cada tipo de notificación (los tipos los pone el servidor). Un tipo
+ * sin pantalla propia («general») no se puede abrir.
+ */
+fun notificationRoute(type: String): String? = when (type) {
+    "package" -> "registry?tab=paquetes"
+    "visit" -> "registry?tab=visitas"
+    "pqrs" -> "pqrs"
+    "reservation" -> "reservations"
+    "announcement" -> "announcements"
+    "vehicle" -> "vehicles"
+    "document" -> "documents"
+    else -> null
+}
+
+/** El nombre corto de la pantalla a la que lleva, para el botón «Ver …» de la tarjeta. */
+private fun notificationActionLabel(type: String): String? = when (type) {
+    "package" -> "Ver paquetes"
+    "visit" -> "Ver visitas"
+    "pqrs" -> "Ver PQRS"
+    "reservation" -> "Ver reservas"
+    "announcement" -> "Ver comunicados"
+    "vehicle" -> "Ver vehículos"
+    "document" -> "Ver documentos"
+    else -> null
+}
+
 @Composable
-private fun NotificationCard(item: NotificationItem) {
-    DomuxCard(Modifier.fillMaxWidth()) {
+private fun NotificationCard(item: NotificationItem, route: String?, onOpen: () -> Unit) {
+    DomuxCard(Modifier.fillMaxWidth().then(if (route != null) Modifier.clickable(onClick = onOpen) else Modifier)) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(item.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -78,6 +110,14 @@ private fun NotificationCard(item: NotificationItem) {
             }
             Text(item.message)
             Text(whenText(item.createdAt), style = MaterialTheme.typography.bodySmall)
+            notificationActionLabel(item.type)?.let { label ->
+                Text(
+                    "$label ›",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = DomuxColor.Primary,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
+            }
         }
     }
 }

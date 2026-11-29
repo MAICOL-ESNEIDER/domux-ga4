@@ -412,6 +412,18 @@ private fun ResidentHome(
         )
     }
 
+    // Los atajos para ver todo, no solo lo que está pendiente.
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        OutlinedButton(
+            onClick = { navController.navigate("registry?tab=visitas") },
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+        ) { Text("Ver mis visitas") }
+        OutlinedButton(
+            onClick = { navController.navigate("registry?tab=paquetes") },
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp)
+        ) { Text("Ver mis paquetes") }
+    }
+
     SectionTitle("Mis próximas reservas")
     if (!state.dashboardLoading && state.upcomingReservations.isEmpty()) {
         Text("No tienes reservas próximas.", color = DomuxColor.TextMuted)
@@ -465,13 +477,13 @@ private fun AdminHome(summary: AdminSummaryResponse?, loading: Boolean, navContr
             (counts?.pqrsDueSoon ?: 0) > 0 -> "${counts?.pqrsDueSoon} por vencer" to DomuxBadgeTone.PROGRESS
             else -> null
         }
-    ) { navController.openMainDestination("pqrs") }
+    ) { navController.openMainDestination("pqrs?filter=abierta") }
     CountCard(
         icon = R.drawable.ic_event,
         count = counts?.reservationsPending ?: 0,
         label = "Reservas por aprobar",
         note = if ((counts?.reservationsPending ?: 0) > 0) "Esperan tu decisión" to DomuxBadgeTone.PROGRESS else null
-    ) { navController.openMainDestination("reservations") }
+    ) { navController.openMainDestination("reservations?filter=pendiente") }
     CountCard(
         icon = R.drawable.ic_package,
         count = counts?.packagesOver48 ?: 0,
@@ -479,7 +491,7 @@ private fun AdminHome(summary: AdminSummaryResponse?, loading: Boolean, navContr
         note = if ((counts?.packagesOver72 ?: 0) > 0) {
             "${counts?.packagesOver72} con más de ${ComplexInfoStore.rules.redHours} h" to DomuxBadgeTone.ALERT
         } else null
-    ) { navController.openMainDestination("registry") }
+    ) { navController.openMainDestination("registry?tab=paquetes&filter=pendiente") }
     // Avisos de vehículos: los que pasaron el tiempo máximo en el parqueadero de visitantes.
     CountCard(
         icon = R.drawable.ic_car,
@@ -601,9 +613,7 @@ private fun CountCard(
 private class GuardAction(val icon: Int, val title: String, val detail: String, val route: String)
 
 private val guardActions = listOf(
-    GuardAction(R.drawable.ic_person, "Registrar visita", "Visitante, domiciliario o contratista", "registry?tab=registrar-visita"),
     GuardAction(R.drawable.ic_qr_scan, "Escanear código", "QR de una visita o código de entrega de un paquete", "registry?tab=escanear"),
-    GuardAction(R.drawable.ic_package, "Recibir paquete", "Con foto y transportadora", "registry?tab=registrar-paquete"),
     GuardAction(R.drawable.ic_check_circle, "Entregar paquete", "Con el código de entrega", "registry?tab=paquetes"),
     // Entrada y salida de vehículos abren la misma pantalla: una sola ficha, no dos iguales.
     GuardAction(R.drawable.ic_car, "Vehículos", "Entrada, salida y parqueaderos", "vehicles"),
@@ -612,6 +622,15 @@ private val guardActions = listOf(
 
 @Composable
 private fun GuardHome(state: HomeUiState, navController: NavController, onShift: () -> Unit) {
+    // Lo que más hace el guardia: registrar a quien llega. Un solo botón grande lleva al registro de visita o paquete.
+    Button(
+        onClick = { navController.navigate("arrival") },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 64.dp)
+    ) {
+        Icon(painterResource(R.drawable.ic_person), contentDescription = null, modifier = Modifier.size(26.dp))
+        Spacer(Modifier.size(10.dp))
+        Text("Llegó alguien: registrar visita o paquete", style = MaterialTheme.typography.titleSmall)
+    }
     OutlinedButton(onClick = onShift, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) {
         Icon(painterResource(R.drawable.ic_swap), contentDescription = null, modifier = Modifier.size(20.dp))
         Spacer(Modifier.size(8.dp))

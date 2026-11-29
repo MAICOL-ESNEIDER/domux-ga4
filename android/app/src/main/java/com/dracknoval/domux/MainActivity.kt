@@ -48,6 +48,16 @@ private val searchArg = navArgument("search") {
     type = NavType.StringType
     defaultValue = ""
 }
+// El tipo de persona con el que abre el registro de una visita («visitante», «domiciliario» o «contratista»).
+private val typeArg = navArgument("type") {
+    type = NavType.StringType
+    defaultValue = ""
+}
+// Un filtro ya puesto al abrir una lista (por ejemplo «abierta» en PQRS); las tarjetas del inicio del administrador lo usan.
+private val filterArg = navArgument("filter") {
+    type = NavType.StringType
+    defaultValue = ""
+}
 
 class MainActivity : ComponentActivity() {
     private lateinit var appNavController: NavHostController
@@ -84,47 +94,55 @@ class MainActivity : ComponentActivity() {
                             AnnouncementsScreen(navController, initialTab = entry.arguments?.getString("tab").orEmpty())
                         }
                         composable(
-                            "pqrs?residentId={residentId}&tab={tab}&search={search}",
+                            "pqrs?residentId={residentId}&tab={tab}&search={search}&filter={filter}",
                             arguments = listOf(
                                 navArgument("residentId") {
                                     type = NavType.IntType
                                     defaultValue = -1
                                 },
                                 tabArg,
-                                searchArg
+                                searchArg,
+                                filterArg
                             )
                         ) { entry ->
                             PqrsScreen(
                                 navController,
                                 entry.arguments?.getInt("residentId")?.takeIf { it > 0 },
                                 initialTab = entry.arguments?.getString("tab").orEmpty(),
-                                initialSearch = entry.arguments?.getString("search").orEmpty()
+                                initialSearch = entry.arguments?.getString("search").orEmpty(),
+                                initialFilter = entry.arguments?.getString("filter").orEmpty()
                             )
                         }
                         composable(
-                            "reservations?residentId={residentId}&tab={tab}",
+                            "reservations?residentId={residentId}&tab={tab}&filter={filter}",
                             arguments = listOf(
                                 navArgument("residentId") {
                                     type = NavType.IntType
                                     defaultValue = -1
                                 },
-                                tabArg
+                                tabArg,
+                                filterArg
                             )
                         ) { entry ->
                             ReservationsScreen(
                                 navController,
                                 entry.arguments?.getInt("residentId")?.takeIf { it > 0 },
-                                initialTab = entry.arguments?.getString("tab").orEmpty()
+                                initialTab = entry.arguments?.getString("tab").orEmpty(),
+                                initialFilter = entry.arguments?.getString("filter").orEmpty()
                             )
                         }
                         // «tab» abre portería en una pestaña: «paquetes» o «visitas» (los botones del guardia).
-                        composable("registry?tab={tab}&search={search}", arguments = listOf(tabArg, searchArg)) { entry ->
+                        composable("registry?tab={tab}&search={search}&filter={filter}&type={type}", arguments = listOf(tabArg, searchArg, filterArg, typeArg)) { entry ->
                             RegistryScreen(
                                 navController,
                                 initialTab = entry.arguments?.getString("tab").orEmpty(),
-                                initialSearch = entry.arguments?.getString("search").orEmpty()
+                                initialSearch = entry.arguments?.getString("search").orEmpty(),
+                                initialFilter = entry.arguments?.getString("filter").orEmpty(),
+                                initialType = entry.arguments?.getString("type").orEmpty()
                             )
                         }
+                        // «Llegó alguien»: el primer paso para registrar una visita o un paquete en la portería.
+                        composable("arrival") { ArrivalScreen(navController) }
                         composable("vehicles?tab={tab}&search={search}", arguments = listOf(tabArg, searchArg)) { entry ->
                             VehiclesScreen(
                                 navController,

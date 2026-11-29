@@ -360,7 +360,7 @@ td.actions form { display: inline; }
 .btn-danger:hover { background: var(--bad-bg); color: var(--bad); border-color: var(--bad); }
 .btn-small { min-height: 40px; padding: .3rem .75rem; font-size: .9rem; }
 /* Los enlaces dentro de las tablas se tocan con el dedo: nunca más bajos que 24 px (WCAG 2.2) y cómodos. */
-td a:not(.btn) { display: inline-block; padding-block: .3rem; }
+td a:not(.btn) { display: inline-flex; align-items: center; min-height: 40px; }
 /* «‹ Volver a la lista» también es un botón, no texto azul suelto. */
 .back-link {
   display: inline-flex; align-items: center; gap: .3rem; min-height: 36px; padding: .3rem .8rem; margin-bottom: .75rem;
@@ -737,3 +737,14 @@ progress.reading { display: block; width: 100%; height: 12px; margin-top: .5rem;
 fieldset.field { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
 fieldset.field > legend { font-weight: 600; padding: 0; margin-bottom: .4rem; }
 .plain-list { list-style: none; padding: 0; margin: .5rem 0 0; display: grid; gap: .5rem; }
+
+/* Migas de pan: dónde estás y cómo volver al inicio. */
+.breadcrumbs ol { display: flex; flex-wrap: wrap; align-items: center; list-style: none; margin: 0 0 .5rem; padding: 0; font-size: .875rem; color: var(--muted); }
+.breadcrumbs li + li::before { content: "›"; margin: 0 .45rem; }
+.breadcrumbs a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 .25rem; }
+
+/* Enlaces sueltos (pie legal, «Ver todas…», avisos) con área táctil cómoda: 40 px de alto como mínimo. */
+.legal-links a, .site-footer a, .card p.mt-1 > a, p.help > a { display: inline-flex; align-items: center; min-height: 40px; }
+/* Los títulos de la lista de documentos legales son enlaces: se tocan cómodos. */
+.legal-doc h2 a, .card h2 > a { display: inline-flex; align-items: center; min-height: 40px; }
+p.small > a { display: inline-flex; align-items: center; min-height: 40px; }

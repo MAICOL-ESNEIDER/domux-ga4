@@ -44,10 +44,17 @@ fun RegistryScreen(
     initialTab: String = "",
     // Lo que deja el buscador general: el texto con el que abre la lista de paquetes o la de visitas.
     initialSearch: String = "",
+    // Un estado de paquetes ya elegido al abrir la lista (por ejemplo «pendiente», desde el inicio del administrador).
+    initialFilter: String = "",
+    // El tipo con el que abre el registro de visita: «visitante», «domiciliario» o «contratista».
+    initialType: String = "",
     packagesVm: PackagesViewModel = viewModel(),
     visitsVm: VisitsViewModel = viewModel()
 ) {
     val canRegister = Session.isGuard || Session.isAdmin
+    LaunchedEffect(initialFilter) {
+        if (initialFilter == "pendiente") packagesVm.setStatusFilter("pendiente")
+    }
     val packages by packagesVm.state.collectAsState()
     val visits by visitsVm.state.collectAsState()
     // El menú y los botones del inicio de portería abren directo una pestaña.
@@ -267,6 +274,7 @@ fun RegistryScreen(
 
                 Session.isGuard && tab == 3 -> VisitRegistrationSection(
                     modifier = Modifier.weight(1f),
+                    initialType = initialType,
                     busy = visits.busy,
                     onMessage = { visitsVm.showNotice(it) },
                     onRegister = { request, onSuccess -> visitsVm.registerVisit(request, onSuccess) }
