@@ -648,7 +648,10 @@ private fun DomuxBottomBar(
                         destination.label,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        style = MaterialTheme.typography.labelSmall
+                        // Los nombres largos («Comunicados») bajan un poco de tamaño para no cortarse con puntos suspensivos.
+                        style = MaterialTheme.typography.labelSmall.let {
+                            if (destination.label.length > 9) it.copy(fontSize = 10.sp, letterSpacing = 0.sp) else it
+                        }
                     )
                 },
                 colors = NavigationBarItemDefaults.colors(
