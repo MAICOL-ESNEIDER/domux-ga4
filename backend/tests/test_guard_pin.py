@@ -21,7 +21,7 @@ from app import create_app
 from auth import JWT_ALGORITHM, JWT_SECRET, generate_token
 from extensions import db
 from models import AuditLog, LoginAttempt, PackageItem, User
-from routes.auth import PIN_LOCKED_MESSAGE
+from routes.auth import PIN_DISABLED_MESSAGE, PIN_LOCKED_MESSAGE
 from services.login_attempt_service import LOCK_MINUTES, MAX_FAILED_ATTEMPTS
 from structure_fixtures import apartment_in
 from time_utils import utc_now
@@ -412,14 +412,47 @@ class PinLockTests(GuardPinTestCase):
 
         self.assertEqual(response.status_code, 200)
 
-    def test_after_the_lock_ends_the_count_starts_again(self):
+    def test_after_the_lock_ends_the_failures_keep_adding_up(self):
+        """El PIN solo tiene 10.000 valores: el bloqueo no devuelve el contador a cero (auditoría B6)."""
         self.fail_times(self.relevo, MAX_FAILED_ATTEMPTS)
         later = utc_now() + timedelta(minutes=LOCK_MINUTES, seconds=5)
 
         with patch("services.login_attempt_service.utc_now", return_value=later):
-            responses = self.fail_times(self.relevo, MAX_FAILED_ATTEMPTS - 1)
+            responses = self.fail_times(self.relevo, MAX_FAILED_ATTEMPTS)
 
-        self.assertEqual([r.status_code for r in responses], [401] * (MAX_FAILED_ATTEMPTS - 1))
+        # Del 6.º al 9.º fallo responde 401; el 10.º vuelve a bloquear 15 minutos.
+        self.assertEqual([r.status_code for r in responses], [401] * (MAX_FAILED_ATTEMPTS - 1) + [429])
+
+    def test_after_15_failures_in_a_row_the_pin_is_disabled_until_the_admin_assigns_a_new_one(self):
+        now = utc_now()
+        last = None
+        for round_number in range(3):
+            later = now + timedelta(minutes=(LOCK_MINUTES + 1) * round_number, seconds=5)
+            with patch("services.login_attempt_service.utc_now", return_value=later):
+                last = self.fail_times(self.relevo, MAX_FAILED_ATTEMPTS)[-1]
+        self.assertEqual(last.status_code, 429)
+        self.assertEqual(last.get_json()["error"], PIN_DISABLED_MESSAGE)
+
+        # Pasan días y el PIN correcto sigue sin servir.
+        much_later = now + timedelta(days=30)
+        with patch("services.login_attempt_service.utc_now", return_value=much_later):
+            response = self.shift(self.relevo.id, RELEVO_PIN)
+        self.assertEqual(response.status_code, 429)
+        self.assertEqual(response.get_json()["error"], PIN_DISABLED_MESSAGE)
+
+        # La administración le asigna un PIN nuevo y vuelve a servir.
+        assigned = self.set_pin(self.relevo.id, "7391")
+        self.assertEqual(assigned.status_code, 200, assigned.get_json())
+        self.assertEqual(self.shift(self.relevo.id, "7391").status_code, 200)
+
+    def test_every_wrong_pin_leaves_an_audit_entry_with_who_tried_it(self):
+        self.fail_times(self.relevo, 3)
+
+        entries = self.audit_entries("guard_shift_failed")
+        self.assertEqual(len(entries), 3)
+        self.assertEqual(entries[0].entity_id, self.relevo.id)
+        self.assertEqual(entries[0].actor_id, self.tablet.id)
+        self.assertNotIn(WRONG_PIN, entries[0].details)
 
     def test_a_right_pin_before_the_fifth_failure_resets_the_count(self):
         self.fail_times(self.relevo, MAX_FAILED_ATTEMPTS - 1)

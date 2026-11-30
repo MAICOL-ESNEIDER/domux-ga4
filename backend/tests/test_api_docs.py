@@ -25,7 +25,12 @@ class ApiDocsTests(unittest.TestCase):
         self.assertEqual(response.mimetype, "text/html")
         body = response.get_data(as_text=True)
         self.assertIn("swagger-ui-bundle.js", body)
-        self.assertIn('url: "/docs/openapi.yaml"', body)
+        # El arranque de la página va en un archivo propio (la política de seguridad no deja código dentro de ella).
+        self.assertIn('src="/docs/init.js"', body)
+        init = self.client.get("/docs/init.js")
+        self.assertEqual(init.status_code, 200)
+        self.assertEqual(init.mimetype, "text/javascript")
+        self.assertIn('url: "/docs/openapi.yaml"', init.get_data(as_text=True))
 
     def test_the_contract_is_served_as_yaml(self):
         response = self.client.get("/docs/openapi.yaml")

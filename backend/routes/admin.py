@@ -18,9 +18,18 @@ from models import (
     Vehicle,
     VisitQrPass,
 )
+from routes.auth import locked_response
 from routes.common import json_body, page_args
+from services.global_search import _like, _matches, guard_document_match
 from services.audit_service import add_audit_log
-from services.login_attempt_service import LOGIN, PIN, register_success
+from services.login_attempt_service import (
+    LOCK_MINUTES,
+    LOGIN,
+    PIN,
+    register_failure,
+    register_success,
+    seconds_locked,
+)
 from services.excel_service import (
     MIME_XLSX,
     generate_census_template_xlsx,
@@ -433,6 +442,7 @@ def reset_user_password(user_id):
     if user is None:
         return error_response(404, "Usuario no encontrado")
     user.password_hash = generate_password_hash(data["password"])
+    user.password_changed_at = utc_now()
     # Las sesiones abiertas con la clave anterior se cierran.
     close_sessions(user)
     # Esta contraseña la conoce el administrador: la persona debe poner una propia al entrar.
@@ -504,17 +514,15 @@ def get_residents():
     if is_guard and not resident_id and len(search) < GUARD_SEARCH_MIN_CHARS:
         return jsonify({"residents": [], "more": False})
     if search:
-        pattern = f"%{search}%"
-        fields = [
-            (User.name + " " + User.last_name).ilike(pattern),
-            User.name.ilike(pattern),
-            User.last_name.ilike(pattern),
-            User.document_id.ilike(pattern),
-            User.apartment.ilike(pattern),
-        ]
-        if not is_guard:
-            fields.append(User.email.ilike(pattern))
-        query = query.filter(db.or_(*fields))
+        # «Contiene» con los comodines escapados. La portería encuentra por documento solo si lo
+        # escribe completo: con «contiene» podría reconstruirlo probando trozos (SEC-015).
+        pattern = _like(search)
+        columns = [User.name + " " + User.last_name, User.name, User.last_name, User.apartment]
+        if is_guard:
+            condition = db.or_(_matches(pattern, *columns), guard_document_match(search))
+        else:
+            condition = _matches(pattern, *columns, User.document_id, User.email)
+        query = query.filter(condition)
     limit = GUARD_SEARCH_LIMIT if is_guard else ADMIN_SEARCH_LIMIT
     residents = query.order_by(User.name, User.last_name, User.id).limit(limit + 1).all()
     summary = User.to_guard_summary if is_guard else User.to_resident_summary
@@ -664,37 +672,54 @@ def update_resident_profile():
     if not {key for key in data if key != "currentPassword"}:
         return error_response(400, "Indica al menos un dato permitido para actualizar.")
     user = g.current_user
-    # Cambiar el correo o el teléfono pide la contraseña actual (así nadie con el celular desbloqueado los
-    # cambia) y deja el dato «pendiente de verificar» hasta que la administración lo revise.
-    new_email = data["email"].strip().lower() if isinstance(data.get("email"), str) else None
-    new_phone = normalize_phone(data["phone"])[0] if "phone" in data else None
+    # 1) Primero el formato: un dato inválido se rechaza sin mirar la contraseña.
+    new_phone = None
+    if "phone" in data:
+        new_phone, phone_error = normalize_phone(data["phone"])
+        if phone_error:
+            return error_response(400, phone_error)
+    new_email = None
+    if "email" in data:
+        if not isinstance(data["email"], str) or "@" not in data["email"] or len(data["email"]) > 160:
+            return error_response(400, "Correo inválido.")
+        new_email = data["email"].strip().lower()
+    if "socialNetworks" in data and (
+        not isinstance(data["socialNetworks"], str) or len(data["socialNetworks"]) > 500
+    ):
+        return error_response(400, "Las redes sociales deben ser texto de máximo 500 caracteres.")
+    # 2) Cambiar el correo o el teléfono pide la contraseña actual (así nadie con el celular desbloqueado los
+    # cambia) y deja el dato «pendiente de verificar» hasta que la administración lo revise. Los intentos
+    # equivocados se cuentan y bloquean igual que en el inicio de sesión: sin límite, esta ruta serviría
+    # para adivinar la contraseña.
     changes_contact = (new_email is not None and new_email != (user.email or "").lower()) or (
         "phone" in data and new_phone != user.phone
     )
     if changes_contact:
+        attempts_key = (user.email or "").strip().lower()[:160]
+        wait = seconds_locked(LOGIN, attempts_key)
+        if wait:
+            return locked_response(wait)
         password = data.get("currentPassword")
         if not isinstance(password, str) or not check_password_hash(user.password_hash, password):
+            locked = register_failure(LOGIN, attempts_key)
+            db.session.commit()
+            if locked:
+                return locked_response(LOCK_MINUTES * 60)
             return error_response(403, "Para cambiar tu correo o tu teléfono escribe tu contraseña actual.")
-    if "phone" in data:
-        phone, phone_error = normalize_phone(data["phone"])
-        if phone_error:
-            return error_response(400, phone_error)
-        user.phone = phone
-    if "socialNetworks" in data:
-        if not isinstance(data["socialNetworks"], str) or len(data["socialNetworks"]) > 500:
-            return error_response(400, "Las redes sociales deben ser texto de máximo 500 caracteres.")
-        user.social_networks = data["socialNetworks"].strip()
-    if "email" in data:
-        if not isinstance(data["email"], str) or "@" not in data["email"] or len(data["email"]) > 160:
-            return error_response(400, "Correo inválido.")
-        email = data["email"].strip().lower()
+        register_success(LOGIN, attempts_key)
+    if new_email is not None:
         duplicate = User.query.filter(
-            db.func.lower(User.email) == email,
+            db.func.lower(User.email) == new_email,
             User.id != user.id,
         ).first()
         if duplicate:
             return error_response(409, "Ese correo ya está registrado.")
-        user.email = email
+    if "phone" in data:
+        user.phone = new_phone
+    if "socialNetworks" in data:
+        user.social_networks = data["socialNetworks"].strip()
+    if new_email is not None:
+        user.email = new_email
     if changes_contact:
         user.contact_unverified = True
     db.session.commit()

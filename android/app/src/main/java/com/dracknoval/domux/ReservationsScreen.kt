@@ -274,7 +274,7 @@ private fun ReservationCard(
                 MediaAttachmentChip(
                     item.mediaUrl, item.mediaType,
                     // Lo propio siempre se puede guardar; lo de la otra parte, solo si lo permitió.
-                    canSave = item.mediaDownloadable || item.authorRole == Session.role
+                    canSave = item.mediaDownloadable || (item.authorId != null && item.authorId == Session.userId)
                 )
             }
             DomuxStatusBadge(

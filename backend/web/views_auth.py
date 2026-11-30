@@ -9,6 +9,7 @@ solo entra la administración (RN-006).
 from flask import flash, g, redirect, render_template, request, session, url_for
 from werkzeug.security import check_password_hash
 
+from auth import close_sessions
 from extensions import db
 from models import User
 from services.audit_service import add_audit_log
@@ -79,6 +80,10 @@ def login_submit():
 @bp.post("/logout")
 @login_required
 def logout():
+    # Las copias de esta cookie dejan de servir: la versión de las sesiones sube (también cierra las
+    # otras sesiones de este administrador, como la de la app).
+    close_sessions(g.web_user)
+    db.session.commit()
     end_session()
     flash("Cerraste la sesión.", "success")
     return redirect(url_for("web.login"))

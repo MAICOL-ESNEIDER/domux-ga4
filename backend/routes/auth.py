@@ -34,6 +34,10 @@ LOCKED_MESSAGE = (
 
 
 #: Lo mismo para el PIN de un guardia (HU-010): se bloquea solo el PIN de ese guardia.
+PIN_DISABLED_MESSAGE = (
+    "El PIN de este guardia quedó inhabilitado por demasiados intentos fallidos. "
+    "Pídele al administrador que le asigne uno nuevo."
+)
 PIN_LOCKED_MESSAGE = (
     f"Por seguridad, el PIN de este guardia quedó bloqueado {LOCK_MINUTES} minutos. "
     "Intenta de nuevo más tarde."
@@ -179,6 +183,7 @@ def change_own_password():
         return error_response(400, "La contraseña nueva debe ser distinta de la actual.")
 
     user.password_hash = generate_password_hash(data["newPassword"])
+    user.password_changed_at = utc_now()
     user.must_change_password = False
     close_sessions(user)
     register_success(LOGIN, attempts_key)
@@ -247,12 +252,19 @@ def guard_shift():
 
     subject = str(guard.id)
     wait = seconds_locked(PIN, subject)
+    if wait > LOCK_MINUTES * 60:
+        return locked_response(wait, PIN_DISABLED_MESSAGE)
     if wait:
         return locked_response(wait, PIN_LOCKED_MESSAGE)
     if not check_password_hash(guard.pin_hash, data["pin"]):
         locked = register_failure(PIN, subject)
+        # Cada fallo queda anotado con quién lo intentó, para que la administración lo vea.
+        add_audit_log("user", guard.id, "guard_shift_failed", {"attemptedById": g.current_user.id})
         db.session.commit()
         if locked:
+            disabled = seconds_locked(PIN, subject) > LOCK_MINUTES * 60
+            if disabled:
+                return locked_response(seconds_locked(PIN, subject), PIN_DISABLED_MESSAGE)
             return locked_response(LOCK_MINUTES * 60, PIN_LOCKED_MESSAGE)
         return error_response(401, "PIN incorrecto. El guardia activo no cambió.")
 

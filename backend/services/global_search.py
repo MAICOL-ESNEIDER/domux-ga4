@@ -9,7 +9,7 @@ nombre, documento o apartamento (nunca por correo, SEC-015), sin PQRS, sin telé
 como mucho 5 resultados por grupo.
 """
 
-from sqlalchemy import or_
+from sqlalchemy import false, or_
 
 from errors import ApiError
 from models import Apartment, PackageItem, Pqrs, Tower, User, Vehicle, Visit, VisitorVehicleEntry
@@ -64,6 +64,17 @@ def _matches(pattern, *columns):
     return or_(*(column.ilike(pattern, escape="\\") for column in columns))
 
 
+def guard_document_match(text):
+    """El documento para la portería: solo si lo escribe completo (igualdad exacta).
+
+    Con «contiene» un guardia podría reconstruir el documento de un residente probando trozos
+    (SEC-015). Se acepta el texto tal cual o sin espacios ni puntos, nunca un texto vacío.
+    """
+    compact = "".join(text.split()).replace(".", "")
+    values = {value for value in (text, compact) if value}
+    return User.document_id.in_(values) if values else false()
+
+
 def _join(*parts):
     return " · ".join(part for part in parts if part)
 
@@ -91,9 +102,10 @@ def _people(text, user, limit):
     pattern = _like(text)
     full_name = User.name + " " + User.last_name
     if user.role == "GUARD":
-        query = User.query.filter(User.role == "RESIDENT", User.is_active.is_(True)).filter(
-            _matches(pattern, User.name, User.last_name, full_name, User.document_id, User.apartment)
-        )
+        query = User.query.filter(User.role == "RESIDENT", User.is_active.is_(True)).filter(or_(
+            _matches(pattern, User.name, User.last_name, full_name, User.apartment),
+            guard_document_match(text),
+        ))
     else:
         query = User.query.filter(_matches(
             pattern, User.name, User.last_name, full_name, User.email, User.phone, User.document_id, User.apartment,
@@ -237,21 +249,19 @@ def _visits(text, user, limit):
     query = (
         Visit.query.join(User, Visit.resident_id == User.id)
         .filter(_matches(
-            pattern, Visit.visitor_name, Visit.visitor_document, User.name + " " + User.last_name, User.apartment,
+            pattern, Visit.visitor_name, Visit.visitor_document, User.name + " " + User.last_name, Visit.apartment,
         ))
         .order_by(Visit.created_at.desc(), Visit.id.desc())
     )
     rows, more = _cut(query.limit(limit + 1).all(), limit)
     items = []
     for visit in rows:
-        resident = visit.resident
         subtitle = _join(
             VISIT_TYPE_LABELS.get(visit.type, visit.type), _visit_state(visit),
-            resident.apartment if resident is not None else None,
+            visit.apartment,
         )
         items.append(_item("visitas", visit.id, visit.visitor_name, subtitle,
-                           resident.apartment_id if resident is not None else None,
-                           apartment_label=resident.apartment if resident is not None else None))
+                           visit.apartment_id, apartment_label=visit.apartment))
     return items, more
 
 

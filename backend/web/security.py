@@ -118,6 +118,10 @@ def csrf_token():
 @bp.before_request
 def check_csrf():
     """Todo lo que cambia algo (POST) debe traer el código de la sesión."""
+    if request.method == "HEAD" and request.url_rule is not None and "POST" in request.url_rule.methods:
+        # Flask le agrega HEAD a toda ruta con GET y algunas vistas, al no ver un GET, seguían a la parte que
+        # guarda el formulario: con un HEAD sin código se podían borrar las reglas o los datos de una zona.
+        abort(405)
     if request.method in ("GET", "HEAD", "OPTIONS"):
         return None
     sent = request.form.get("csrf_token") or request.headers.get("X-CSRF-Token") or ""
@@ -151,7 +155,9 @@ def start_session(user):
     session["uid"] = user.id
     # La versión de las sesiones de la persona: si sube (le restablecen la contraseña), esta se cierra.
     session["ver"] = user.token_version or 0
-    session["seen"] = int(time.time())
+    now = int(time.time())
+    session["start"] = now   # el límite de 8 horas se cuenta desde aquí, sin importar la actividad
+    session["seen"] = now
     session["csrf"] = secrets.token_urlsafe(32)
 
 
@@ -169,6 +175,9 @@ def current_admin():
     if not user_id:
         return None, None
     now = int(time.time())
+    if now - int(session.get("start", 0)) > SESSION_HOURS * 3600:
+        end_session()
+        return None, f"Tu sesión llegó al límite de {SESSION_HOURS} horas. Inicia sesión de nuevo."
     if now - int(session.get("seen", 0)) > IDLE_SECONDS:
         end_session()
         return None, "Tu sesión se cerró por inactividad. Inicia sesión de nuevo."

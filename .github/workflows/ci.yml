@@ -50,6 +50,8 @@ jobs:
         working-directory: backend
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
@@ -79,12 +81,14 @@ jobs:
     name: App Android (APK)
     runs-on: ubuntu-latest
     permissions:
-      contents: write
+      contents: read
     defaults:
       run:
         working-directory: android
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -108,8 +112,37 @@ jobs:
           name: domux-apk-${{ github.run_number }}
           path: android/app/build/outputs/apk/prod/debug/*.apk
           retention-days: 14
-      # APK firmada con la llave de DOMUX. Solo se arma si los cuatro secretos están guardados en GitHub
-      # (Settings > Secrets and variables > Actions); si faltan, esto se salta y todo lo demás sigue igual.
+
+  # APK firmada con la llave de DOMUX. Va en un trabajo aparte, con tres cuidados:
+  #  1) solo corre después de que pasan las pruebas del servidor y el armado de la app (needs);
+  #  2) solo corre al subir cambios (o lanzarlo a mano) en la rama de la versión reducida o con una etiqueta v*,
+  #     nunca desde una propuesta (pull request) ni desde otra rama;
+  #  3) usa el entorno protegido «firma-apk»: los cuatro secretos de la llave se guardan en ese entorno
+  #     (Settings > Environments > firma-apk), que pide aprobación y se limita a esas ramas.
+  # Si los secretos faltan, el trabajo termina bien sin armar nada.
+  firma:
+    name: APK firmada
+    needs: [servidor, app]
+    if: github.event_name != 'pull_request' && (github.ref == 'refs/heads/release/v1.0-reducida' || startsWith(github.ref, 'refs/tags/v'))
+    runs-on: ubuntu-latest
+    environment: firma-apk
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "17"
+      # Sin caché compartida: en el trabajo que toca la llave no se reutiliza nada que haya guardado otra rama.
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          cache-disabled: true
       - name: Armar el APK firmado (si están los secretos de la llave)
         id: firmada
         env:
@@ -124,8 +157,10 @@ jobs:
           fi
           printf '%s' "$LLAVE_BASE64" | base64 -d > "$RUNNER_TEMP/domux-firma.p12"
           export DOMUX_LLAVE_ARCHIVO="$RUNNER_TEMP/domux-firma.p12"
+          chmod +x gradlew
           ./gradlew :app:assembleProdRelease --no-daemon
           cp app/build/outputs/apk/prod/release/*.apk "$RUNNER_TEMP/domux.apk"
+          rm -f "$RUNNER_TEMP/domux-firma.p12"
           echo "armada=si" >> "$GITHUB_OUTPUT"
       - name: Guardar el APK firmado
         if: steps.firmada.outputs.armada == 'si'
@@ -134,17 +169,32 @@ jobs:
           name: domux-apk-firmada-${{ github.run_number }}
           path: ${{ runner.temp }}/domux.apk
           retention-days: 30
-      # Página de versiones de GitHub con un enlace que nunca cambia (el del QR del póster):
-      #   https://github.com/MAICOL-ESNEIDER/domux-ga4/releases/download/ultima/domux.apk
-      # Solo se publica al subir cambios a la rama de la versión reducida, nunca desde una propuesta (PR).
+    outputs:
+      armada: ${{ steps.firmada.outputs.armada }}
+
+  # Página de versiones de GitHub con un enlace que nunca cambia (el del QR del póster):
+  #   https://github.com/MAICOL-ESNEIDER/domux-ga4/releases/download/ultima/domux.apk
+  # Solo se publica al subir cambios (o lanzarlo a mano) en la rama de la versión reducida, nunca desde una propuesta.
+  # Es el único trabajo con permiso de escribir, y no ejecuta código del repositorio: solo baja el APK ya armado.
+  publicar:
+    name: Publicar el APK
+    needs: firma
+    if: needs.firma.outputs.armada == 'si' && github.ref == 'refs/heads/release/v1.0-reducida' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    environment: firma-apk
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v7
+        with:
+          name: domux-apk-firmada-${{ github.run_number }}
+          path: apk
       - name: Publicar el APK firmado en la página de versiones
-        # También al lanzarla a mano («Run workflow»), por ejemplo después de cambiar una llave en GitHub.
-        if: steps.firmada.outputs.armada == 'si' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && github.ref == 'refs/heads/release/v1.0-reducida'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete ultima --cleanup-tag --yes --repo "$GITHUB_REPOSITORY" || true
-          gh release create ultima "$RUNNER_TEMP/domux.apk" \
+          gh release create ultima apk/domux.apk \
             --repo "$GITHUB_REPOSITORY" \
             --target "$GITHUB_SHA" \
             --latest \
@@ -163,6 +213,8 @@ jobs:
         working-directory: android
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin

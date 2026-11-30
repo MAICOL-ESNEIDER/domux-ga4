@@ -157,6 +157,9 @@ class User(db.Model):
     # Verdadero cuando el administrador le restableció la contraseña: al entrar debe poner una
     # propia antes de seguir, así nadie más conoce su contraseña.
     must_change_password = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())
+    # Cuándo se cambió la contraseña (la persona o la administración). El arranque del servidor no vuelve
+    # a poner la contraseña compartida del entorno en una cuenta de prueba que ya tiene uno de estos cambios.
+    password_changed_at = db.Column(db.DateTime, nullable=True)
     data_processing_consent = db.Column(db.Boolean, nullable=False, default=False)
     data_processing_consent_at = db.Column(db.DateTime, nullable=True)
     # La pantalla «Acepto»: cuándo la persona aceptó los textos legales y cuál versión leyó. Si los textos
@@ -1545,6 +1548,15 @@ class Visit(db.Model):
 
     id = db.Column(db.Integer, primary_key=True)
     resident_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    #: Apartamento al que iba la visita cuando se registró: el historial no cambia si el residente se muda
+    #: (se llena solo al guardar la visita; las de la unidad no tienen).
+    apartment_id = db.Column(
+        db.Integer,
+        db.ForeignKey("apartments.id", name="fk_visits_apartment_id_apartments"),
+        nullable=True,
+        index=True,
+    )
+    apartment_ref = db.relationship("Apartment", foreign_keys=[apartment_id], lazy="joined")
     registered_by = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False)
     visitor_name = db.Column(db.String(120), nullable=False)
     visitor_document = db.Column(db.String(40), nullable=True)
@@ -1620,9 +1632,36 @@ class Visit(db.Model):
             "expectedTime": self.expected_time,
             "events": [event.to_dict() for event in self.events],
             "residentName": self.resident.full_name if self.resident else None,
-            "apartment": UNIT_PLACE_LABEL if self.for_unit else (self.resident.apartment if self.resident else None),
+            "apartment": UNIT_PLACE_LABEL if self.for_unit else self.apartment,
             "registeredByName": self.guard.full_name if self.guard else None,
         }
+
+    @hybrid_property
+    def apartment(self):
+        """Texto del apartamento al que iba la visita, como «Torre 1 · Apto 101»."""
+        if self.apartment_ref is not None:
+            return self.apartment_ref.label
+        return self.resident.apartment if self.resident else None
+
+    @apartment.expression
+    def apartment(cls):
+        return (
+            select(Tower.name + APARTMENT_LABEL_SEPARATOR + Apartment.code)
+            .select_from(Apartment)
+            .join(Tower, Tower.id == Apartment.tower_id)
+            .where(Apartment.id == cls.apartment_id)
+            .correlate_except(Apartment, Tower)
+            .scalar_subquery()
+        )
+
+
+@event.listens_for(Visit, "before_insert")
+def _visit_keeps_its_apartment(mapper, connection, visit):
+    """La visita guarda el apartamento del residente en el momento de registrarla (no cambia si se muda)."""
+    if visit.apartment_id is None and not visit.for_unit and visit.resident_id is not None:
+        visit.apartment_id = connection.execute(
+            select(User.apartment_id).where(User.id == visit.resident_id)
+        ).scalar()
 
 
 class VisitQrPass(db.Model):

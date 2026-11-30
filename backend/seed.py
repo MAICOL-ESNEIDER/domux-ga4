@@ -142,7 +142,8 @@ def sync_demo_passwords():
     Para cambiar una contraseña de prueba basta con cambiar su variable y reiniciar
     el servidor; no hace falta borrar la base. Cambia la de todas las cuentas de
     prueba de ese rol, las de la semilla y las de demo_data.py. Solo toca las que
-    existan y nunca muestra la contraseña.
+    existan y nunca muestra la contraseña. No toca las cuentas en las que la persona
+    o la administración ya cambiaron la contraseña (``password_changed_at``).
     """
     # Se importa aquí y no arriba porque demo_data importa este módulo.
     from demo_data import NEW_ACCOUNT_VARS
@@ -164,6 +165,9 @@ def sync_demo_passwords():
         emails = [email for email, account_var in accounts.items() if account_var == var]
         new_hash = None
         for user in User.query.filter(User.email.in_(emails)).order_by(User.email).all():
+            if user.password_changed_at is not None:
+                # Alguien cambió esta contraseña (o la administración la restableció): se respeta.
+                continue
             key = (user.password_hash, var)
             if key not in checked:
                 checked[key] = check_password_hash(user.password_hash, password)

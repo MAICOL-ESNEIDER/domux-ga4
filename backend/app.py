@@ -278,9 +278,8 @@ def migrate_resident_profiles():
 def migrate_pqrs_conversations():
     """Preserve the legacy PQRS description and response as conversation messages."""
     admin_id = db.session.query(User.id).filter_by(role="ADMIN").first()
-    for pqrs in Pqrs.query.all():
-        if pqrs.conversation:
-            continue
+    # Solo las PQRS que todavía no tienen conversación: así el arranque no carga los archivos de las demás.
+    for pqrs in Pqrs.query.filter(~Pqrs.conversation.any()).all():
         pqrs.conversation.append(PqrsMessage(
             author_id=pqrs.resident_id,
             author_role="RESIDENT",

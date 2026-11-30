@@ -157,8 +157,8 @@ dependencies {
     // Navigation Compose: nos deja movernos entre pantallas con rutas ("login", "home", etc.)
     implementation("androidx.navigation:navigation-compose:2.8.1")
     // Retrofit + Gson: consumo de la API REST del backend Flask.
-    implementation("com.squareup.retrofit2:retrofit:2.9.0")
-    implementation("com.squareup.retrofit2:converter-gson:2.9.0")
+    implementation("com.squareup.retrofit2:retrofit:2.11.0")
+    implementation("com.squareup.retrofit2:converter-gson:2.11.0")
     implementation("com.journeyapps:zxing-android-embedded:4.3.0")
     implementation("com.google.zxing:core:3.5.3")
     // Corrutinas: para las funciones "suspend" de las llamadas de red.

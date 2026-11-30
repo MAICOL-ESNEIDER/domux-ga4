@@ -18,7 +18,7 @@ from flask import request, g
 from config import MIN_JWT_SECRET_LENGTH, is_production
 from errors import error_response
 from extensions import db
-from models import User
+from models import DevicePushToken, User
 from services.legal_acceptance import ACCEPTANCE_ENDPOINTS, ACCEPTANCE_MESSAGE, acceptance_pending
 
 load_dotenv()
@@ -137,5 +137,12 @@ def role_required(*roles_permitidos):
 
 
 def close_sessions(user: User) -> None:
-    """Deja sin efecto los tokens que la persona tiene abiertos; queda guardado con el próximo commit."""
+    """Deja sin efecto los tokens que la persona tiene abiertos; queda guardado con el próximo commit.
+
+    También borra sus tokens de avisos al celular: un celular perdido, ya sin sesión, no puede pedir que lo
+    quiten y seguiría recibiendo los avisos con su contenido. La app del celular que sigue en uso se
+    vuelve a registrar sola al entrar.
+    """
     user.token_version = (user.token_version or 0) + 1
+    if user.id is not None:
+        DevicePushToken.query.filter_by(user_id=user.id).delete(synchronize_session=False)

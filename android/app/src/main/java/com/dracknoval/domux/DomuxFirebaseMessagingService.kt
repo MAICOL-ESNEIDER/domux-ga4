@@ -3,6 +3,7 @@ package com.dracknoval.domux
 import android.util.Log
 import com.dracknoval.domux.data.NotificationItem
 import com.dracknoval.domux.data.PushRegistration
+import com.dracknoval.domux.data.Session
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 
@@ -12,6 +13,12 @@ class DomuxFirebaseMessagingService : FirebaseMessagingService() {
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
+        // Sin sesión abierta no se muestra nada: un aviso de la cuenta anterior no debe verlo quien use el celular.
+        if (Session.token == null) Session.restore(applicationContext)
+        if (Session.token == null) {
+            Log.w("DomuxPush", "Ignored a push message because there is no active session.")
+            return
+        }
         val data = message.data
         val type = data["type"] ?: "general"
         val title = message.notification?.title ?: data["title"] ?: "Aviso de DOMUX"
