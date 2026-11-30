@@ -10,9 +10,9 @@ técnica), **DEF** (defecto encontrado en la auditoría), **SEC** (requisito de 
 (regla de negocio) y **DEC** o **ADR** (decisión registrada). Las historias y las tareas están en Jira
 y las decisiones en `Documentacion_Proyecto_ADSO`.
 
-## [Sin publicar] — hacia la versión candidata v1.0.0-rc.1 (Reducida 1.0)
+## [Sin publicar] — hacia la versión candidata v1.0.0-rc.1 (MVP, Versión 1)
 
-La versión reducida es la que se entrega el 1 de diciembre de 2026. Son tres piezas que trabajan
+El MVP (Versión 1) es lo que se entrega el 1 de diciembre de 2026. Son tres piezas que trabajan
 juntas: la app Android (residentes, portería y administración), el servidor (API) y la web de
 administración.
 
@@ -69,7 +69,7 @@ administración.
 - Nueva pantalla «Entradas y entregas de hoy»: visitas que entraron o salieron, paquetes recibidos y entregados y vehículos de visitantes del día.
 - La administración ve en su inicio cuántos vehículos de visitantes están adentro y cuántos pasaron el tiempo máximo.
 
-**App del residente: lo que faltaba de la versión reducida**
+**App del residente: lo que faltaba del MVP**
 - «Mis paquetes» y «Mis visitas y mi QR» son pantallas separadas, y el inicio trae atajos y el botón «Más».
 - El QR de visitas lleva el nombre y el documento de cada persona (hasta 5), revisados; la portería ve qué documento debe pedir.
 - Preferencia «Formato de la hora»: 12 horas (2:30 p. m.) o 24 horas (14:30), en toda la app.
@@ -326,11 +326,11 @@ administración.
 - Servidor cerrado por defecto (CORS) y el token del QR oculto en los registros (SEC-012).
 - Librerías sin fallas conocidas y con versiones fijas (TT-023).
 
-### Pendiente antes de entregar la versión reducida
+### Pendiente antes de entregar el MVP
 - Que una persona con conocimiento legal revise los ocho borradores de los textos legales, y completar
   quién es el responsable de la unidad, antes de quitarles el aviso «Borrador de demostración».
 
-### Pendiente para la versión completa
+### Pendiente para la Versión 2
 - Cambiar los colores de la app (Mixto u Oscuro) desde Preferencias, como ya se puede en la web.
 - Cifrar con una clave los archivos que se exportan.
 - Recuperar la cuenta por correo (hoy la restablece la administración).
