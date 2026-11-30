@@ -96,7 +96,7 @@ def summary_page(query, inside, page, size):
             Visit.document_refused,
             resident.name.label("resident_first_name"),
             resident.last_name.label("resident_last_name"),
-            resident.apartment.label("apartment"),
+            Visit.apartment.label("apartment"),
             guard.name.label("guard_first_name"),
             guard.last_name.label("guard_last_name"),
         )

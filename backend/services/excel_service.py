@@ -10,6 +10,7 @@ from datetime import date, datetime
 from zipfile import BadZipFile
 
 from openpyxl import Workbook, load_workbook
+from openpyxl.cell.cell import ILLEGAL_CHARACTERS_RE
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils.exceptions import InvalidFileException
 from sqlalchemy import false, or_
@@ -255,6 +256,23 @@ def _census_user(checked):
         db.session.add(user)
         return user, True
     user = matches[0]
+    if user.role != "RESIDENT":
+        # El censo siempre deja a la persona como residente: no debe pisar una cuenta de administración o portería.
+        raise ValueError("Ese correo o documento es de una cuenta de administración o portería, no de un residente.")
+    matched_by_document = bool(document_id) and (user.document_id or "") == document_id
+    if not matched_by_document:
+        # Un correo que la persona cambió en la app y nadie verificó no la identifica: si no, un
+        # residente podría quedarse con la cuenta de un residente nuevo poniéndose antes su correo.
+        if user.contact_unverified:
+            raise ValueError(
+                "Ese correo lo cambió el residente en la app y aún no está verificado: "
+                "revisa esa cuenta en «Usuarios» antes de cargar esta fila."
+            )
+        # El censo no muda de apartamento ni cambia el documento de una cuenta solo por el correo.
+        if user.apartment_id not in (None, checked["apartment"].id):
+            raise ValueError("Esa cuenta es de otro apartamento: cámbiala desde la lista de usuarios.")
+        if document_id and user.document_id and user.document_id != document_id:
+            raise ValueError("Ese correo es de una cuenta con otro documento.")
     if email and User.query.filter(db.func.lower(User.email) == email, User.id != user.id).first():
         raise ValueError("El correo ya está asociado a otro usuario.")
     return user, False
@@ -275,6 +293,9 @@ def _apply_census_user(user, checked, row):
     if checked["document_id"]:
         user.document_id = checked["document_id"]
     user.role = "RESIDENT"
+    if user.id is not None and user.apartment_id != checked["apartment"].id:
+        # La cuenta cambia de hogar: las sesiones que tenía abiertas dejan de servir.
+        user.token_version = (user.token_version or 0) + 1
     user.apartment_ref = checked["apartment"]
     if "occupancy_type" in row:
         user.occupancy_type = checked["occupancy_type"]
@@ -455,15 +476,20 @@ def _style_sheet(worksheet):
         worksheet.column_dimensions[column[0].column_letter].width = width
 
 
+def _clean_cell(value):
+    """El valor listo para una celda: sin caracteres de control (Excel no los admite y el archivo fallaba
+    con un error 500) y, si es un texto que empieza por «=», «+», «-» o «@», guardado como texto y no como fórmula."""
+    if not isinstance(value, str):
+        return value
+    value = ILLEGAL_CHARACTERS_RE.sub("", value)
+    return "'" + value if value.lstrip().startswith(("=", "+", "-", "@")) else value
+
+
 def _append_sheet(workbook, name, headers, rows):
     worksheet = workbook.create_sheet(name)
-    worksheet.append(headers)
+    worksheet.append([ILLEGAL_CHARACTERS_RE.sub("", h) if isinstance(h, str) else h for h in headers])
     for row in rows:
-        worksheet.append([
-            "'" + value if isinstance(value, str) and value.lstrip().startswith(("=", "+", "-", "@"))
-            else value
-            for value in row
-        ])
+        worksheet.append([_clean_cell(value) for value in row])
     _style_sheet(worksheet)
     return worksheet
 

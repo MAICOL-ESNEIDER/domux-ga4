@@ -121,6 +121,20 @@ object Session {
 
     fun clear(context: Context) {
         clear()
+        // Lo primero: los avisos que ya salieron en la barra no deben quedar a la vista de quien use después
+        // el celular o la tablet compartida. Va antes de los pasos que podrían fallar.
+        try {
+            androidx.core.app.NotificationManagerCompat.from(context).cancelAll()
+        } catch (exception: Exception) {
+            Log.w("DomuxSession", "Could not clear shown notifications.", exception)
+        }
+        // También se suelta el token de avisos de este celular, aunque la sesión haya vencido y el servidor
+        // ya no deje pedir la baja (401): sin token, Firebase no le entrega más avisos de la cuenta anterior.
+        try {
+            com.google.firebase.messaging.FirebaseMessaging.getInstance().deleteToken()
+        } catch (exception: Exception) {
+            Log.w("DomuxSession", "Could not release the push token.", exception)
+        }
         SessionStorage.clear(context)
         // Al salir no queda nada de la unidad en el celular: ni adjuntos abiertos ni el QR compartido.
         AppTempFiles.clearAll(context)

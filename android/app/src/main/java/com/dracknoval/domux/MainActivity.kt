@@ -70,6 +70,9 @@ class MainActivity : ComponentActivity() {
         Session.restore(this)
         // El tamaño del texto que la persona eligió en Preferencias.
         AppPreferences.load(this)
+        // Otra app puede abrir esta pantalla con datos propios: se deja solo lo del aviso, antes de que la
+        // navegación lea el Intent.
+        setIntent(intent.withoutForeignData())
         pendingNotificationRoute = intent.notificationRoute()
         markNotificationOpened(intent)
         DomuxLocalNotifications.createChannel(this)
@@ -215,10 +218,11 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        markNotificationOpened(intent)
-        pendingNotificationRoute = intent.notificationRoute() ?: return
+        val clean = intent.withoutForeignData()
+        super.onNewIntent(clean)
+        setIntent(clean)
+        markNotificationOpened(clean)
+        pendingNotificationRoute = clean.notificationRoute() ?: return
         if (
             ::appNavController.isInitialized &&
             appNavController.currentDestination?.route !in setOf("session", "login")
@@ -237,6 +241,26 @@ class MainActivity : ComponentActivity() {
         val notificationId = intent.getStringExtra("notificationId")?.toIntOrNull()
             ?: intent.getIntExtra("notification_id", -1).takeIf { it > 0 }
         if (notificationId != null) DomuxLocalNotifications.markSeen(this, notificationId)
+    }
+
+    /**
+     * Una copia del Intent sin enlace (data) ni extras ajenos: solo conserva la ruta y el número del aviso.
+     * Así otra app no puede poner delante una pantalla interna por el enlace de la librería de navegación.
+     */
+    private fun Intent.withoutForeignData(): Intent {
+        val route = getStringExtra(EXTRA_NOTIFICATION_ROUTE)
+        val legacyRoute = getStringExtra("route")
+        val idText = getStringExtra("notificationId")
+        val idNumber = getIntExtra("notification_id", -1)
+        return Intent(this).apply {
+            data = null
+            clipData = null
+            replaceExtras(null as Bundle?)
+            if (route != null) putExtra(EXTRA_NOTIFICATION_ROUTE, route)
+            if (legacyRoute != null) putExtra("route", legacyRoute)
+            if (idText != null) putExtra("notificationId", idText)
+            if (idNumber > 0) putExtra("notification_id", idNumber)
+        }
     }
 
     private fun Intent.notificationRoute(): String? {

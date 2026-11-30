@@ -19,6 +19,13 @@ from time_utils import utc_now
 MAX_FAILED_ATTEMPTS = 5
 LOCK_MINUTES = 15
 
+#: Un PIN tiene solo 10.000 valores: sus fallos no vuelven a cero al terminar el bloqueo. Cada 5 fallos
+#: lo bloquean 15 minutos y, al llegar a este total, queda inhabilitado hasta que la administración
+#: le asigne un PIN nuevo (eso pone el contador en cero).
+PIN_HARD_LIMIT = 15
+#: «Para siempre» de un PIN inhabilitado: no vence solo (10 años).
+PIN_DISABLED_DAYS = 3650
+
 #: Qué se está protegiendo: la contraseña de una cuenta o el PIN de un guardia.
 LOGIN = "login"
 PIN = "pin"
@@ -53,17 +60,25 @@ def seconds_locked(kind, subject):
 def register_failure(kind, subject):
     """Cuenta un intento fallido y bloquea al llegar al límite.
 
-    Devuelve True si después de este intento quedó bloqueado. Si el bloqueo
-    anterior ya terminó, el conteo empieza de cero.
+    Devuelve True si después de este intento quedó bloqueado. En la contraseña, si el bloqueo
+    anterior ya terminó, el conteo empieza de cero. En el PIN no: sus fallos se acumulan hasta
+    ``PIN_HARD_LIMIT``, y entonces queda inhabilitado hasta que la administración asigne uno nuevo.
     """
     now = utc_now()
     row = _find_or_create(kind, subject)
-    if row.locked_until is not None and row.locked_until <= now:
-        row.failed_count = 0
+    expired = row.locked_until is not None and row.locked_until <= now
+    if expired:
         row.locked_until = None
+        if kind != PIN:
+            row.failed_count = 0
     row.failed_count += 1
     row.last_failed_at = now
-    if row.failed_count >= MAX_FAILED_ATTEMPTS:
+    if kind == PIN:
+        if row.failed_count >= PIN_HARD_LIMIT:
+            row.locked_until = now + timedelta(days=PIN_DISABLED_DAYS)
+        elif row.failed_count % MAX_FAILED_ATTEMPTS == 0:
+            row.locked_until = now + timedelta(minutes=LOCK_MINUTES)
+    elif row.failed_count >= MAX_FAILED_ATTEMPTS:
         row.locked_until = now + timedelta(minutes=LOCK_MINUTES)
     return row.locked_until is not None
 

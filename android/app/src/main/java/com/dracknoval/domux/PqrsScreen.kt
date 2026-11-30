@@ -371,7 +371,8 @@ private fun PqrsCard(
                     MediaAttachmentChip(
                         pqrs.mediaUrl, pqrs.mediaType,
                         // El residente guarda lo de su propia PQRS; la administración, solo si él lo permitió.
-                        canSave = pqrs.mediaDownloadable || Session.isResident
+                        canSave = pqrs.mediaDownloadable ||
+                            (Session.isResident && !pqrs.createdByAdministration && pqrs.residentId == Session.userId)
                     )
                     if (!pqrs.adminResponse.isNullOrBlank()) Text("Respuesta anterior: ${pqrs.adminResponse}")
                 } else {
@@ -384,7 +385,7 @@ private fun PqrsCard(
                         if (!item.message.isNullOrBlank()) Text(item.message)
                         MediaAttachmentChip(
                             item.mediaUrl, item.mediaType,
-                            canSave = item.mediaDownloadable || item.authorRole == Session.role
+                            canSave = item.mediaDownloadable || (item.authorId != null && item.authorId == Session.userId)
                         )
                         Spacer(Modifier.height(4.dp))
                     }

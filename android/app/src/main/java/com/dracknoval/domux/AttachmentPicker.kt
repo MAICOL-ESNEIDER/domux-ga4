@@ -157,6 +157,9 @@ fun MediaAttachmentPicker(
         scope.launch {
             try {
                 val ready = withContext(Dispatchers.IO) { read() }
+                // El permiso es de cada adjunto: el del anterior y el del nuevo vuelven a «no permitido».
+                preview?.let { DownloadPermissions.set(it.dataUrl, false) }
+                DownloadPermissions.set(ready.dataUrl, false)
                 allowDownload = false
                 preview = ready
                 onAttachment(ready.dataUrl, ready.type, ready.name)
@@ -343,6 +346,8 @@ fun MediaAttachmentPicker(
             onUse = { url, seconds ->
                 recordingAudio = false
                 val ready = ReadyAttachment(url, "audio", "Audio grabado (${clockText(seconds * 1000)})")
+                preview?.let { DownloadPermissions.set(it.dataUrl, false) }
+                DownloadPermissions.set(ready.dataUrl, false)
                 allowDownload = false
                 preview = ready
                 onAttachment(ready.dataUrl, ready.type, ready.name)

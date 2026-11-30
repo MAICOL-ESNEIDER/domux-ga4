@@ -47,7 +47,7 @@ class ExcelServiceTests(unittest.TestCase):
         self.admin = User(
             name="Admin",
             email="admin-excel@test.local",
-            password_hash=generate_password_hash("Admin123*"),
+            password_hash=generate_password_hash("Clave-admin-prueba-7*"),
             role="ADMIN",
             is_active=True,
         )

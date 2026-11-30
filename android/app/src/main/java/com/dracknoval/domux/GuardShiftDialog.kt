@@ -139,6 +139,8 @@ fun GuardShiftDialog(
                                     Session.token = newToken
                                     Session.updateFrom(newUser)
                                     Session.persist(context)
+                                    // Los avisos del guardia que entregó el turno no deben quedar a la vista del que entra.
+                                    androidx.core.app.NotificationManagerCompat.from(context).cancelAll()
                                     // El aviso push de este equipo pasa a ser del guardia que entra.
                                     PushRegistration.registerAfterAuthentication(context.applicationContext)
                                     pin = ""

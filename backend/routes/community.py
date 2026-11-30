@@ -2,6 +2,7 @@ import base64
 from datetime import date
 
 from flask import Blueprint, g, jsonify, request
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import contains_eager, selectinload
 
@@ -567,6 +568,25 @@ def respond_pqrs(pqrs_id):
     return jsonify({"message": "PQRS actualizada", "pqrs": pqrs.to_dict()})
 
 
+#: Tope de una conversación (PQRS o reserva) para quien escribe como residente: sin tope, una sola persona
+#: podía llenar la base con archivos de 6 MB y dejar al servidor sin memoria al cargar la conversación.
+MAX_CONVERSATION_MESSAGES = 200
+MAX_CONVERSATION_ATTACHMENT_BYTES = 60 * 1024 * 1024
+
+
+def conversation_full_error(model, parent_column, parent_id, adding_attachment):
+    """El texto de error si la conversación ya no admite más mensajes del residente, o None."""
+    count, attachment_chars = db.session.query(
+        func.count(model.id), func.coalesce(func.sum(func.length(model.media_url)), 0)
+    ).filter(parent_column == parent_id).one()
+    if count >= MAX_CONVERSATION_MESSAGES:
+        return "Esta conversación llegó al máximo de mensajes. Escribe a la administración por otra PQRS."
+    # El archivo queda guardado como texto base64: pesa un tercio más que el archivo.
+    if adding_attachment and attachment_chars >= MAX_CONVERSATION_ATTACHMENT_BYTES * 4 // 3:
+        return "Esta conversación llegó al máximo de archivos adjuntos. Escribe sin adjunto o abre otra PQRS."
+    return None
+
+
 @bp.post("/pqrs/<int:pqrs_id>/messages")
 @token_required
 @role_required("RESIDENT")
@@ -587,6 +607,8 @@ def add_pqrs_message(pqrs_id):
         return error_response(404, "PQRS no encontrada")
     if pqrs.resident_id != g.current_user.id:
         return error_response(403, "Solo puedes responder tus propias PQRS.")
+    if full := conversation_full_error(PqrsMessage, PqrsMessage.pqrs_id, pqrs.id, bool(data.get("mediaUrl"))):
+        return error_response(409, full)
 
     was_resolved = pqrs.status == "resuelta"
     if was_resolved:
@@ -1233,6 +1255,10 @@ def add_reservation_message(res_id):
         return error_response(403, "Solo puedes escribir en tus propias reservas.")
     if reservation.status in CLOSED_RESERVATION_STATUSES:
         return error_response(400, "No se puede continuar una conversación de una reserva finalizada.")
+    if g.current_user.role == "RESIDENT" and (full := conversation_full_error(
+        ReservationMessage, ReservationMessage.reservation_id, reservation.id, bool(data.get("mediaUrl"))
+    )):
+        return error_response(409, full)
 
     reservation.messages.append(ReservationMessage(
         author_id=g.current_user.id,

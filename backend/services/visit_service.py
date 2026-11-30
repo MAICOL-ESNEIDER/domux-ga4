@@ -208,18 +208,15 @@ def filtered_visits(
         if user.apartment_id is None:
             query = query.filter(Visit.resident_id == user.id)
         else:
-            household = db.session.query(User.id).filter(
-                User.apartment_id == user.apartment_id, User.role == "RESIDENT"
-            )
-            query = query.filter(Visit.resident_id.in_(household))
+            # Por el apartamento que la visita guardó al registrarse, no por el actual de quien la
+            # autorizó: si ese residente se muda, su historial no pasa al hogar nuevo.
+            query = query.filter(Visit.apartment_id == user.apartment_id)
     if status:
         if status not in VISIT_STATUSES:
             raise ApiError("Estado de visita inválido.")
         query = query.filter(Visit.approval_status == status)
     if apartment_id is not None:
-        query = query.filter(Visit.resident_id.in_(
-            db.session.query(User.id).filter(User.apartment_id == apartment_id)
-        ))
+        query = query.filter(Visit.apartment_id == apartment_id)
     first_day, last_day = _day(date_from, "from"), _day(date_to, "to")
     if first_day and last_day and first_day > last_day:
         raise ApiError("La fecha inicial no puede ser posterior a la final.")
@@ -237,7 +234,7 @@ def filtered_visits(
             Visit.visitor_name.ilike(pattern),
             User.name.ilike(pattern),
             User.last_name.ilike(pattern),
-            User.apartment.ilike(pattern),
+            Visit.apartment.ilike(pattern),
         ))
     return query
 

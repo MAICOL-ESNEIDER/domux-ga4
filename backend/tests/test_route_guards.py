@@ -32,7 +32,7 @@ PUBLIC_ENDPOINTS = {
     "root", "download_page", "download_app", "static", "auth.login", "auth.health",
     "web.static", "web.login", "web.login_submit", "web.unit_logo",
     "legal.list_documents", "legal.get_document", "web.legal_index", "web.legal_document",
-    "docs.swagger_page", "docs.openapi_spec",
+    "docs.swagger_page", "docs.swagger_init", "docs.openapi_spec",
 }
 
 #: Rutas de la API que sirven a cualquier persona con sesión, sea cual sea su rol.

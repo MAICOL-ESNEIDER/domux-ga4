@@ -541,6 +541,9 @@ private fun DocumentAttachment(dataUrl: String) {
  * Un PDF abierto desde la carpeta temporal. El lector de Android solo deja abrir una página a la
  * vez, así que dibujar y cerrar van por turnos; al cerrar se borra el archivo.
  */
+/** Alto máximo, en píxeles, con el que se dibuja una página de un PDF. */
+private const val MAX_PDF_PAGE_HEIGHT_PX = 8_000
+
 private class OpenedPdf(private val file: File) {
     private val descriptor = ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY)
     private val renderer = try {
@@ -562,7 +565,8 @@ private class OpenedPdf(private val file: File) {
             return try {
                 val page = renderer.openPage(index)
                 try {
-                    val height = (width.toFloat() * page.height / page.width).toInt().coerceAtLeast(1)
+                    // Un tope al alto: una página muy angosta y muy alta pediría una imagen de gigas y cerraría la app.
+                    val height = (width.toFloat() * page.height / page.width).toInt().coerceIn(1, MAX_PDF_PAGE_HEIGHT_PX)
                     val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
                     bitmap.eraseColor(android.graphics.Color.WHITE)
                     page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
@@ -571,6 +575,9 @@ private class OpenedPdf(private val file: File) {
                     page.close()
                 }
             } catch (exception: Exception) {
+                null
+            } catch (error: OutOfMemoryError) {
+                // Sin memoria para esa página: no se dibuja, pero la app sigue abierta.
                 null
             }
         }
