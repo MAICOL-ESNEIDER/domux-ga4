@@ -90,7 +90,7 @@ info:
     `GET /` y los archivos estáticos tampoco.
 servers:
 - url: http://localhost:5000
-  description: Servidor local (la entrega de la versión reducida corre en local)
+  description: Servidor local (la entrega del MVP, Versión 1, corre en local)
 - url: http://10.0.2.2:5000
   description: El mismo servidor local visto desde el emulador de Android
 tags:

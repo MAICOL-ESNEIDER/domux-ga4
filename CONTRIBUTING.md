@@ -47,8 +47,8 @@ Palabras que se usan:
 | Rama | Para qué | Sale de | Se une a |
 |---|---|---|---|
 | `main` | Versiones **entregadas**, cada una con su etiqueta (`v1.0.0`) | `release/*` o `hotfix/*` | — |
-| `develop` | Integración de la versión completa (después de la entrega) | `release/*` o `hotfix/*` | `release/*` |
-| `release/v1.0-reducida` | Línea de integración de la versión reducida (entrega del 1 de diciembre de 2026) | ya existe | `main` y `develop`, solo al entregar |
+| `develop` | Integración de la Versión 2 (después de la entrega) | `release/*` o `hotfix/*` | `release/*` |
+| `release/v1.0-reducida` | Línea de integración del MVP, Versión 1 (entrega del 1 de diciembre de 2026); el nombre de la rama conserva «reducida» por historia | ya existe | `main` y `develop`, solo al entregar |
 | `feature/SCRUM-<n>-<nombre-corto>` | Una necesidad completa: **una historia (HU) o una tarea técnica (TT) por rama**, no un detalle suelto | la rama de integración | la rama de integración |
 | `fix/SCRUM-<n>-<nombre-corto>` | Corrección no urgente (con una prueba que evite que vuelva el error) | la rama de integración | la rama de integración |
 | `hotfix/<nombre>` | Corrección **urgente** de algo ya entregado | `main` | `main` y `develop` |

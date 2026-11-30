@@ -10,7 +10,7 @@ conectarse al servidor.
 
 ## Qué dice el contrato
 
-- Las **127 operaciones** de la API (94 direcciones, cada una con sus métodos GET, POST, PUT o DELETE).
+- Las **131 operaciones** de la API (97 direcciones, cada una con sus métodos GET, POST, PUT o DELETE).
 - Quién puede usar cada una (`x-roles`: `ADMIN`, `GUARD` o `RESIDENT`) y que todas piden sesión menos
   `GET /api/health`, `POST /api/auth/login` y los dos documentos legales (`GET /api/legal` y
   `GET /api/legal/{slug}`), que se leen antes de iniciar sesión.
@@ -69,5 +69,5 @@ dirección que no existe, en una prueba aparte). Los demás códigos de error qu
 
 ## Versión
 
-`info.version` del contrato sigue la versión del producto (hoy, la candidata a la versión reducida 1.0). Se
+`info.version` del contrato sigue la versión del producto (hoy, la candidata del MVP, Versión 1). Se
 actualiza cuando se publica una versión nueva, junto con el `CHANGELOG.md`.

@@ -1,4 +1,4 @@
-# DOMUX — Residential Security OS (Proyecto Final GA4 - SENA ADSO)
+# DOMUX — Gestión de unidades residenciales (Proyecto Final GA4 - SENA ADSO)
 
 ![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-REST_API-000000?style=for-the-badge&logo=flask&logoColor=white)
@@ -40,11 +40,11 @@ Tiene tres piezas que trabajan juntas:
 
 | Dato | Valor |
 | :--- | :--- |
-| Versión | `1.0.0-rc.1`: la versión **candidata** (*release candidate*, la que se prueba antes de entregar) de la **versión reducida 1.0**. Todavía no tiene etiqueta de Git. |
+| Versión | `1.0.0-rc.1`: la versión **candidata** (*release candidate*, la que se prueba antes de entregar) del **MVP (Versión 1)**. Todavía no tiene etiqueta de Git. |
 | Entrega | 1 de diciembre de 2026, **en local**: el servidor y la base de datos corren en el computador de la demostración. |
 | Rama de trabajo | `release/v1.0-reducida` |
 | Calidad automática | Un pipeline en GitHub Actions prueba el servidor en SQLite y en PostgreSQL (cobertura mínima de 70 %), revisa las librerías y arma el APK. Ver [10. Pruebas](#10-pruebas). |
-| Fuera de esta versión | Pagos y cartera, clasificados, chat entre vecinos, recuperación de contraseña por correo, modo sin internet para la portería y varias unidades a la vez. Quedan para la **versión completa**. |
+| Fuera de esta versión | Pagos y cartera, clasificados, chat entre vecinos, recuperación de contraseña por correo, modo sin internet para la portería y varias unidades a la vez. Quedan para la **Versión 2**. |
 
 El historial de cambios está en [`CHANGELOG.md`](CHANGELOG.md).
 
@@ -62,9 +62,9 @@ Las tres cuentas entran por el mismo inicio de sesión y cada una ve solo lo suy
 
 | Rol | Qué puede hacer |
 | :--- | :--- |
-| **Administración** (`ADMIN`) | Crear, editar y desactivar cuentas, y restablecer contraseñas (la persona debe cambiarla al entrar) · Armar la estructura de la unidad (torres, apartamentos, parqueaderos y cuartos útiles) y la ficha de cada hogar (integrantes, mascotas y vehículos) · Publicar comunicados con adjuntos · Responder las PQRS, una por una o por lotes · Aprobar o rechazar reservas y fijar las reglas de cada zona común · Registrar y consultar paquetes, y consultar las visitas y los vehículos de la portería. |
+| **Administración** (`ADMIN`) | Crear, editar y desactivar cuentas, y restablecer contraseñas (la persona debe cambiarla al entrar) · Armar la estructura de la unidad (torres, apartamentos, parqueaderos y cuartos útiles) y la ficha de cada hogar (integrantes, mascotas y vehículos) · Publicar comunicados con adjuntos · Responder las PQRS, una por una o por lotes · Aprobar o rechazar reservas y fijar las reglas de cada zona común · Consultar los paquetes de los residentes y anunciar los paquetes de la unidad y los técnicos o contratistas que vienen a trabajar (la portería los ve como «Esperados por la administración») · Cambiar las reglas de la unidad (plazos y límites) · Consultar las visitas y los vehículos de la portería. |
 | **Residente** (`RESIDENT`) | Leer los comunicados · Radicar PQRS, conversar en su seguimiento y calificar la respuesta · Ver la disponibilidad de las zonas comunes, reservar (por franjas o el día completo, según la regla de cada zona) y cancelar · Ver sus paquetes y generar el código para que otra persona los recoja · Autorizar o rechazar a un visitante desde la app · Crear y anular códigos QR de acceso para sus visitas · Editar sus datos de contacto y ver la ficha de su hogar. |
-| **Portería** (`GUARD`) | Tomar el turno con su PIN de 4 dígitos · Registrar paquetes (con foto, video o audio de evidencia), entregarlos y archivarlos · Registrar visitantes, autorizarlos con una llamada al residente, y anotar su entrada y salida · Escanear los códigos QR con la cámara · Registrar la entrada y la salida de los vehículos de visitantes y de residentes, con el tablero de parqueaderos · Buscar residentes (cada consulta de un teléfono queda en la auditoría). |
+| **Portería** (`GUARD`) | Tomar el turno con su PIN de 4 dígitos · Registrar los paquetes que llegan (con foto, video o audio de evidencia; quedan en portería y el residente recibe un aviso), entregarlos escaneando el QR o escribiendo el PIN de 6 dígitos, y archivarlos · Registrar visitantes, autorizarlos con una llamada al residente, y anotar su entrada y salida · Escanear los códigos QR con la cámara · Registrar la entrada y la salida de los vehículos de visitantes y de residentes, con el tablero de parqueaderos · Buscar residentes (cada consulta de un teléfono queda en la auditoría). |
 
 Todas las cuentas reciben notificaciones dentro de la app y, si el servidor tiene Firebase configurado, avisos al celular.
 
@@ -74,7 +74,7 @@ En el inicio de sesión, la casilla «Recordar mi correo en este celular» (apag
 
 Funciona en el navegador del computador y es solo para la administración. Tiene el resumen de lo pendiente del día y las mismas funciones de la app, más las que pesan demasiado para el celular: importar el censo de residentes desde Excel, sacar información en Excel (PQRS, reservas, visitas, paquetes, vehículos, comunicados y usuarios, por fechas y por apartamento), el archivo histórico y las copias de respaldo.
 
-Páginas: usuarios, estructura de la unidad, datos de la unidad, zonas comunes, comunicados, PQRS, reservas, paquetería, visitas, vehículos, notificaciones, descargas, archivo histórico y respaldo.
+Páginas: usuarios, estructura de la unidad, datos de la unidad, reglas de la unidad, zonas comunes, comunicados, PQRS, reservas, paquetería, visitas (incluye los técnicos esperados), vehículos, notificaciones, descargas, archivo histórico y respaldo. Además hay dos páginas públicas: la presentación (`/`) y la descarga de la app (`/descargar`).
 
 En el inicio de sesión, la casilla «Recordar mi correo en este equipo» (apagada al comienzo) hace que ese navegador guarde el correo y el nombre, nunca la contraseña. La próxima vez basta con tocar la cuenta y escribir la contraseña; cada cuenta se quita del equipo con su X.
 
@@ -88,7 +88,7 @@ En el inicio de sesión, la casilla «Recordar mi correo en este equipo» (apaga
 
 ### Contrato de la API
 
-El servidor tiene 127 operaciones en 19 módulos (salud, sesión, usuarios, residentes, administración, hogares, unidad, estructura, comunicados, PQRS, zonas comunes, reservas, notificaciones, paquetes, visitas, códigos QR, vehículos, documentos de la unidad y documentos legales). Todas están descritas en [`docs/api/openapi.yaml`](docs/api/openapi.yaml), el contrato en formato OpenAPI 3.0 (cómo se ve y cómo se mantiene: [`docs/api/README.md`](docs/api/README.md)). Una prueba automática lo compara con el servidor real en cada cambio, así que no puede quedar desactualizado.
+El servidor tiene 131 operaciones (97 direcciones) en 20 módulos (salud, sesión, usuarios, residentes, administración, hogares, unidad, estructura, comunicados, PQRS, zonas comunes, reservas, notificaciones, paquetes, visitas, códigos QR, vehículos, documentos de la unidad, documentos legales y buscador). La documentación interactiva está en la dirección `/docs` del servidor. Todas están descritas en [`docs/api/openapi.yaml`](docs/api/openapi.yaml), el contrato en formato OpenAPI 3.0 (cómo se ve y cómo se mantiene: [`docs/api/README.md`](docs/api/README.md)). Una prueba automática lo compara con el servidor real en cada cambio, así que no puede quedar desactualizado.
 
 ## 4. Tecnologías
 
@@ -187,7 +187,7 @@ cd backend
 python app.py
 ```
 
-Queda escuchando en `http://localhost:5000/`. Comprueba que está vivo con `http://localhost:5000/api/health`. La dirección principal lleva a la web de administración. Para depurar, define `FLASK_DEBUG=1` (solo en tu computador).
+Queda escuchando en `http://localhost:5000/`. Comprueba que está vivo con `http://localhost:5000/api/health`. La dirección principal (`/`) es la página de presentación de DOMUX, con la descarga de la app (`/descargar`) y la entrada a la administración. Para depurar, define `FLASK_DEBUG=1` (solo en tu computador).
 
 **Servidor en producción** (Linux, como en Render):
 
@@ -273,6 +273,7 @@ Los documentos legales (política de datos, términos, cookies y los demás) se 
 │   ├── web/                        → Web de administración: vistas, plantillas HTML y estilos
 │   ├── migrations/                 → Los cambios de la base de datos, en orden (Alembic)
 │   ├── legal/                      → Los textos de los documentos legales (uno por archivo)
+│   ├── openapi/                    → Copia del contrato de la API que usa el servidor (se sincroniza con docs/api)
 │   ├── scripts/                    → Copia de seguridad y restauración de la base, y revisión de los documentos legales
 │   ├── tests/                      → Pruebas automáticas
 │   ├── app.py                      → Arranque del servidor y migraciones
@@ -281,7 +282,11 @@ Los documentos legales (política de datos, términos, cookies y los demás) se 
 │   ├── requirements.txt            → Librerías del servidor, con versiones fijas
 │   ├── requirements-dev.txt        → Herramientas para probar y revisar el código
 │   └── .env.example                → Variables de entorno de ejemplo
-├── docs/api/                       → Contrato de la API (OpenAPI)
+├── docs/                           → Documentos técnicos del repositorio
+│   ├── api/                        → Contrato de la API (OpenAPI) y cómo se mantiene
+│   ├── adr/                        → Registro de decisiones del proyecto
+│   ├── diseno/                     → Criterios de diseño por rol
+│   └── testing/                    → Reporte del ciclo de pruebas
 ├── Documentacion_Proyecto_ADSO/    → Documentación formal del proyecto (SENA ADSO)
 ├── CHANGELOG.md                    → Historial de cambios
 ├── CONTRIBUTING.md                 → Cómo trabajamos en equipo: ramas, commits y pull requests
@@ -310,6 +315,7 @@ Las librerías de terceros conservan sus propias licencias; están listadas en [
 
 - **Documentación formal del proyecto** (formulación, requisitos, diseño, calidad, manuales y cierre): carpeta [`Documentacion_Proyecto_ADSO/`](Documentacion_Proyecto_ADSO/).
 - **Contrato de la API:** [`docs/api/`](docs/api/).
+- **Criterios de diseño por rol:** [`docs/diseno/criterios-por-rol.md`](docs/diseno/criterios-por-rol.md).
 - **Registro de decisiones del proyecto:** [`docs/adr/registro-decisiones.md`](docs/adr/registro-decisiones.md).
 - **Reporte del ciclo de pruebas CIC-01:** [`docs/testing/cic-01.md`](docs/testing/cic-01.md).
 - **Cambios de cada versión:** [`CHANGELOG.md`](CHANGELOG.md).
