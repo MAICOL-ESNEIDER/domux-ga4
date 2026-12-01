@@ -1,5 +1,6 @@
 package com.dracknoval.domux
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -311,6 +312,8 @@ private fun TowersTab(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
+        // Deja libre abajo el sitio del botón redondo «+ Nuevo».
+        contentPadding = PaddingValues(bottom = 80.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item {
@@ -359,6 +362,8 @@ private fun ApartmentsTab(
     }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
+        // Deja libre abajo el sitio del botón redondo «+ Nuevo».
+        contentPadding = PaddingValues(bottom = 80.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item {
@@ -439,6 +444,8 @@ private fun ParkingTab(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
+        // Deja libre abajo el sitio del botón redondo «+ Nuevo».
+        contentPadding = PaddingValues(bottom = 80.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item {
@@ -516,6 +523,8 @@ private fun StorageTab(
 ) {
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
+        // Deja libre abajo el sitio del botón redondo «+ Nuevo».
+        contentPadding = PaddingValues(bottom = 80.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item {

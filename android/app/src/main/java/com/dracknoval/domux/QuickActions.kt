@@ -2,14 +2,9 @@ package com.dracknoval.domux
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.RowScope
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.material3.Button
+import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -70,28 +65,33 @@ fun hasQuickActions(): Boolean = Session.isAdmin || Session.isGuard
 fun hasNewMenu(): Boolean = quickCreateItems().isNotEmpty()
 
 /**
- * Los botones de la barra de arriba: la lupa (administración y portería) abre el buscador general y
- * «+ Nuevo» (todos los roles, como en la web) abre un menú para crear algo sin pasar por el menú de abajo.
+ * La lupa de la barra de arriba (administración y portería): abre el buscador general.
+ * El botón «+ Nuevo» ya no va arriba: es el círculo de abajo a la derecha, [DomuxNewButton].
  */
 @Composable
 fun RowScope.DomuxQuickActions(navController: NavController, showSearch: Boolean = true) {
-    var menuOpen by remember { mutableStateOf(false) }
     if (showSearch && hasQuickActions()) {
         IconButton(onClick = { navController.navigate("search") { launchSingleTop = true } }) {
             Icon(painterResource(R.drawable.ic_search), contentDescription = "Buscar")
         }
     }
-    Box(Modifier.padding(end = 8.dp)) {
-        Button(
+}
+
+/**
+ * «+ Nuevo» (todos los roles, como en la web): botón redondo abajo a la derecha que abre un menú
+ * para crear algo sin pasar por el menú de abajo. El menú se abre hacia arriba de la bolita.
+ */
+@Composable
+fun DomuxNewButton(navController: NavController) {
+    var menuOpen by remember { mutableStateOf(false) }
+    Box {
+        FloatingActionButton(
             onClick = { menuOpen = true },
-            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-            modifier = Modifier
-                .heightIn(min = 48.dp)
-                .semantics { contentDescription = "Nuevo: crear algo" }
+            containerColor = DomuxColor.Primary,
+            contentColor = DomuxColor.Background,
+            modifier = Modifier.semantics { contentDescription = "Nuevo: crear algo" }
         ) {
-            Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(18.dp))
-            Spacer(Modifier.width(4.dp))
-            Text("Nuevo")
+            Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(26.dp))
         }
         DropdownMenu(
             expanded = menuOpen,

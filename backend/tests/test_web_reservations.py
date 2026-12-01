@@ -106,9 +106,12 @@ class WebReservationListTests(WebReservationCase):
     def test_the_panel_links_each_pending_reservation_to_its_detail(self):
         reservation = self.add(attendees=12)
         body = self.page("/web/")
+        # Antes de aprobar el administrador revisa el chat y los archivos: el botón lleva a la reserva.
         self.assertRegex(
-            body, rf'<a href="/web/reservas/{reservation.id}">Salón social<span class="sr-only"> del [^<]*Marta Ríos</span></a>',
+            body,
+            rf'<a class="btn btn-small" href="/web/reservas/{reservation.id}">Revisar y responder<span class="sr-only"> la reserva de Marta Ríos</span></a>',
         )
+        self.assertNotIn('name="decision"', body)
 
     def test_it_opens_on_what_waits_for_a_decision_with_the_numbers_of_every_tab(self):
         waiting = self.add(offset=5, attendees=40)

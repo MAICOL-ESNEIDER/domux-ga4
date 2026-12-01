@@ -6,6 +6,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -187,20 +188,13 @@ private fun AnnouncementList(
                 }
             }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                if (state.page.total > 0) "Mostrando ${state.items.size} de ${state.page.total}" else "",
-                style = MaterialTheme.typography.bodySmall
-            )
-            OutlinedButton(onClick = onRefresh) { Text("Actualizar") }
-        }
+        // El ícono de recargar de la barra de arriba vuelve a pedir los comunicados.
+        OnScreenRefresh(onRefresh)
         if (state.loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
+            // Deja libre abajo el sitio del botón redondo «+ Nuevo».
+            contentPadding = PaddingValues(bottom = 80.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (state.items.isEmpty() && !state.loading) {

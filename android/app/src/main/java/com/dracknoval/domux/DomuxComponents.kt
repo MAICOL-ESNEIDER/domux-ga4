@@ -41,6 +41,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -585,6 +586,8 @@ fun DomuxScreenScaffold(
     showQuickActions: Boolean = true,
     // La lupa se quita donde la pantalla ya trae su propia caja de búsqueda (el inicio).
     showSearchAction: Boolean = true,
+    // El ícono de recargar arriba, en todas las pantallas con menú.
+    showRefresh: Boolean = true,
     content: @Composable (PaddingValues) -> Unit
 ) {
     // Se lee para que el menú se vuelva a dibujar si cambian los datos de la sesión (por ejemplo,
@@ -620,7 +623,8 @@ fun DomuxScreenScaffold(
                 },
                 actions = {
                     actions()
-                    if (showMenu && showQuickActions && (hasQuickActions() || hasNewMenu())) DomuxQuickActions(navController, showSearchAction)
+                    if (showMenu && showQuickActions && hasQuickActions()) DomuxQuickActions(navController, showSearchAction)
+                    if (showMenu && showRefresh) DomuxRefreshAction()
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = DomuxColor.Deep,
@@ -632,6 +636,10 @@ fun DomuxScreenScaffold(
         },
         bottomBar = {
             if (showMenu && !wide) DomuxBottomBar(destinations, selected, navController)
+        },
+        // «+ Nuevo» es el botón redondo de abajo a la derecha (todos los roles).
+        floatingActionButton = {
+            if (showMenu && showQuickActions && hasNewMenu()) DomuxNewButton(navController)
         }
     ) { innerPadding ->
         if (showMenu && wide) {
@@ -640,11 +648,13 @@ fun DomuxScreenScaffold(
                 // En una pantalla ancha el contenido no se estira de lado a lado: se queda en una
                 // columna cómoda de leer (como recomienda Material para tablets) y centrada.
                 Box(Modifier.weight(1f), contentAlignment = Alignment.TopCenter) {
-                    Box(Modifier.widthIn(max = 840.dp).fillMaxHeight()) { content(innerPadding) }
+                    Box(Modifier.widthIn(max = 840.dp).fillMaxHeight()) {
+                        key(ScreenRefresh.reloadKey) { content(innerPadding) }
+                    }
                 }
             }
         } else {
-            content(innerPadding)
+            key(ScreenRefresh.reloadKey) { content(innerPadding) }
         }
     }
 }

@@ -58,17 +58,7 @@ fun DocumentsScreen(navController: NavController, viewModel: DocumentsViewModel 
             if (state.message.isNotBlank()) {
                 DomuxMessageBanner(state.message, state.messageIsError) { viewModel.dismissMessage() }
             }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    if (state.documents.isNotEmpty()) documentCountText(state.documents.size) else "",
-                    style = MaterialTheme.typography.bodySmall
-                )
-                TextButton(onClick = { viewModel.refresh() }) { Text("Actualizar") }
-            }
+            OnScreenRefresh { viewModel.refresh() }
             if (state.loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             LazyColumn(
                 modifier = Modifier

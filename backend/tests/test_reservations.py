@@ -166,13 +166,45 @@ class ReservationWorkflowTests(ReservationTestCase):
         )
         self.assertEqual(Reservation.query.count(), 2)
 
-    def test_pending_requests_do_not_occupy_but_approval_rechecks_conflicts(self):
+    def test_a_pending_request_holds_the_slot_and_rejecting_it_frees_it(self):
         first = self.create_request()
-        second = self.create_request(resident=self.other_resident)
         self.assertEqual(first.status_code, 201)
-        self.assertEqual(second.status_code, 201)
+        pending = Reservation.query.one()
+        self.assertEqual(pending.status, "pendiente")
+
+        # Desde que se pide, la franja queda apartada para los demás residentes.
+        second = self.create_request(resident=self.other_resident)
+        self.assertEqual(second.status_code, 409)
+        self.assertEqual(second.json["error"], "Ese horario ya no está disponible")
+        availability = self.client.get(
+            f"/api/reservations/availability?commonAreaId={self.area.id}&date={self.future_date}",
+            headers=self.headers(self.resident),
+        )
+        self.assertEqual(availability.status_code, 200)
+        self.assertIn("10:00-12:00", availability.json["occupiedSlots"])
+
+        # Si la administración la rechaza, la franja se libera.
+        rejected = self.client.put(
+            f"/api/reservations/{pending.id}/status",
+            headers=self.headers(self.admin),
+            json={"status": "rechazada"},
+        )
+        self.assertEqual(rejected.status_code, 200)
+        again = self.create_request(resident=self.other_resident)
+        self.assertEqual(again.status_code, 201)
+
+    def test_an_approved_reservation_keeps_the_slot_and_a_legacy_pending_one_cannot_be_approved_over_it(self):
+        # Dos pendientes del mismo horario solo pueden existir si se crearon antes de esta regla.
+        for resident in (self.resident, self.other_resident):
+            db.session.add(Reservation(
+                resident_id=resident.id,
+                common_area_id=self.area.id,
+                date=self.future_date,
+                time_slot="10:00-12:00",
+                status="pendiente",
+            ))
+        db.session.commit()
         reservations = Reservation.query.order_by(Reservation.id).all()
-        self.assertEqual([item.status for item in reservations], ["pendiente", "pendiente"])
 
         first_approval = self.client.put(
             f"/api/reservations/{reservations[0].id}/status",
@@ -186,7 +218,7 @@ class ReservationWorkflowTests(ReservationTestCase):
             json={"status": "aprobada"},
         )
         self.assertEqual(conflicting_approval.status_code, 409)
-        self.assertEqual(reservations[1].status, "pendiente")
+        self.assertEqual(db.session.get(Reservation, reservations[1].id).status, "pendiente")
 
     def test_calendar_blocks_only_fully_occupied_days(self):
         for index, slot in enumerate(DEFAULT_SLOTS):

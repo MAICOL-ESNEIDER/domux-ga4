@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -130,9 +131,10 @@ fun PackageListSection(
                 isError = true
             )
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            TextButton(onClick = onRefresh) { Text("Actualizar registros") }
-            if (canRegister) {
+        // El ícono de recargar de la barra de arriba vuelve a pedir los paquetes.
+        OnScreenRefresh(onRefresh)
+        if (canRegister) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = onScan, enabled = !state.busy) { Text("Escanear código de entrega") }
                 // Si el QR no se puede leer (pantalla rota, poca luz), el guardia escribe el PIN.
                 TextButton(onClick = onTypePin, enabled = !state.busy) { Text("Escribir PIN de entrega") }
@@ -140,6 +142,8 @@ fun PackageListSection(
         }
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
+            // Deja libre abajo el sitio del botón redondo «+ Nuevo».
+            contentPadding = PaddingValues(bottom = 80.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             if (state.packages.isEmpty()) {

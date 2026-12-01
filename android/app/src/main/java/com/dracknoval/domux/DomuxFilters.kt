@@ -1,6 +1,8 @@
 package com.dracknoval.domux
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -42,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -75,27 +78,37 @@ fun DomuxSearchFilterBar(
     filters: @Composable ColumnScope.() -> Unit
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
-    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            // El campo de texto deja un espacio arriba para su etiqueta: se alinean por abajo.
-            verticalAlignment = Alignment.Bottom
-        ) {
-            if (search != null) {
-                OutlinedTextField(
-                    value = search,
-                    onValueChange = onSearch,
-                    label = { Text(searchLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    placeholder = { Text(searchHint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    modifier = Modifier.weight(1f)
-                )
+    // El buscador y el botón «Filtros» se pliegan con la flechita: así la lista ocupa casi toda la
+    // pantalla. Los filtros puestos siguen a la vista aunque esté plegado.
+    var expanded by rememberSaveable { mutableStateOf(true) }
+    Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        AnimatedVisibility(visible = expanded) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                // El campo de texto deja un espacio arriba para su etiqueta: se alinean por abajo.
+                verticalAlignment = Alignment.Bottom
+            ) {
+                if (search != null) {
+                    OutlinedTextField(
+                        value = search,
+                        onValueChange = onSearch,
+                        label = { Text(searchLabel, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        placeholder = { Text(searchHint, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                DomuxFilterButton(active.size, onClick = { open = true })
             }
-            DomuxFilterButton(active.size, onClick = { open = true })
         }
         DomuxActiveFilterRow(active, onClearFilters)
+        DomuxFoldHandle(
+            expanded = expanded,
+            hint = if (!expanded && !search.isNullOrBlank()) "Buscando: $search" else null,
+            onToggle = { expanded = !expanded }
+        )
     }
     if (open) {
         DomuxFilterSheet(
@@ -104,6 +117,38 @@ fun DomuxSearchFilterBar(
             onClear = onClearFilters,
             onClose = { open = false },
             content = filters
+        )
+    }
+}
+
+/**
+ * La tira con la flechita que pliega y despliega el buscador y los filtros. Con el panel plegado,
+ * [hint] cuenta qué se está buscando para que nadie se confunda con una lista que parece incompleta.
+ */
+@Composable
+fun DomuxFoldHandle(expanded: Boolean, onToggle: () -> Unit, hint: String? = null) {
+    val label = if (expanded) "Ocultar buscador y filtros" else "Buscar y filtrar"
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 40.dp)
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onToggle),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            painterResource(if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more),
+            contentDescription = null,
+            tint = DomuxColor.TextMuted,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(Modifier.width(6.dp))
+        Text(
+            hint ?: label,
+            color = DomuxColor.TextMuted,
+            style = MaterialTheme.typography.bodySmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }

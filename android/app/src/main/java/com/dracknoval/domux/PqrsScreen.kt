@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -84,6 +85,8 @@ fun PqrsScreen(
     var batchDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) { viewModel.start(targetResidentId) }
+    // El ícono de recargar de la barra de arriba vuelve a pedir las PQRS.
+    OnScreenRefresh { viewModel.refresh() }
     LaunchedEffect(initialFilter) {
         if (initialFilter.isNotEmpty() && pqrsStates.any { it.second == initialFilter }) viewModel.setStatusFilter(initialFilter)
     }
@@ -206,6 +209,8 @@ private fun PqrsList(
         if (state.loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
+            // Deja libre abajo el sitio del botón redondo «+ Nuevo».
+            contentPadding = PaddingValues(bottom = 80.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             if (state.residentFilterId != null) {

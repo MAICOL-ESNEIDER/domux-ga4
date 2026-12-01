@@ -1,5 +1,6 @@
 package com.dracknoval.domux
 
+import androidx.compose.foundation.layout.PaddingValues
 import android.net.Uri
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -192,6 +193,8 @@ private fun UsersList(state: UsersUiState, viewModel: UsersViewModel, navControl
     val filters = state.filters
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
+        // Deja libre abajo el sitio del botón redondo «+ Nuevo».
+        contentPadding = PaddingValues(bottom = 80.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         item {

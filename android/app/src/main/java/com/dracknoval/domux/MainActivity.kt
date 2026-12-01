@@ -21,6 +21,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import com.dracknoval.domux.ui.theme.DomuxColor
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.Icon
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -275,12 +287,28 @@ class MainActivity : ComponentActivity() {
     }
 }
 
+/** Por qué no se pudo abrir la sesión: sirve para decirlo con palabras simples y sin texto técnico. */
+private enum class StartupProblem(val title: String, val help: String) {
+    NO_INTERNET(
+        "Sin conexión a internet",
+        "Revisa que tu celular tenga datos o wifi y vuelve a intentar. Tu sesión sigue guardada."
+    ),
+    SERVER_WAKING(
+        "El servidor está despertando",
+        "Esto pasa cuando nadie lo usó hace un rato. Puede tardar hasta 1 minuto: espera y toca Reintentar."
+    ),
+    OTHER(
+        "No pudimos abrir tu sesión",
+        "Algo salió mal de nuestro lado. Toca Reintentar; si sigue igual, vuelve a iniciar sesión."
+    )
+}
+
 @Composable
 private fun SessionStartupScreen(
     navController: NavHostController,
     onAuthenticated: () -> Unit
 ) {
-    var error by remember { mutableStateOf<String?>(null) }
+    var problem by remember { mutableStateOf<StartupProblem?>(null) }
     var validating by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
@@ -292,13 +320,13 @@ private fun SessionStartupScreen(
                 return@launch
             }
             validating = true
-            error = null
+            problem = null
             try {
                 val response = RetrofitClient.api.currentSession(Session.bearer())
                 if (response.isSuccessful) {
                     val user = response.body()?.user
                     if (user == null) {
-                        error = "El servidor no envió los datos de la sesión."
+                        problem = StartupProblem.OTHER
                     } else {
                         Session.updateFrom(user)
                         Session.persist(context)
@@ -309,11 +337,18 @@ private fun SessionStartupScreen(
                 } else if (response.code() == 401) {
                     Session.clear(context)
                     navController.navigate("login") { popUpTo("session") { inclusive = true } }
+                } else if (response.code() in 500..599) {
+                    problem = StartupProblem.SERVER_WAKING
                 } else {
-                    error = "No se pudo validar la sesión (${response.code()}). Revisa tu conexión."
+                    problem = StartupProblem.OTHER
                 }
             } catch (exception: Exception) {
-                error = "No se pudo validar la sesión: ${exception.message}"
+                // Sin texto técnico en pantalla: solo se distingue «no hay internet» de «el servidor tarda».
+                problem = when (exception) {
+                    is java.net.UnknownHostException, is java.net.ConnectException -> StartupProblem.NO_INTERNET
+                    is java.net.SocketTimeoutException -> StartupProblem.SERVER_WAKING
+                    else -> StartupProblem.OTHER
+                }
             } finally {
                 validating = false
             }
@@ -326,14 +361,51 @@ private fun SessionStartupScreen(
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        if (validating) CircularProgressIndicator()
-        else if (error != null) {
-            Text(error.orEmpty(), color = MaterialTheme.colorScheme.error)
-            Button(onClick = ::validateSession) { Text("Reintentar") }
-            Button(onClick = {
-                Session.clear(context)
-                navController.navigate("login") { popUpTo("session") { inclusive = true } }
-            }) { Text("Iniciar sesión") }
-        } else CircularProgressIndicator()
+        val current = problem
+        if (validating || current == null) {
+            CircularProgressIndicator()
+            Spacer(Modifier.height(16.dp))
+            Text(
+                "Conectando con el servidor…",
+                style = MaterialTheme.typography.bodyMedium,
+                color = DomuxColor.TextMuted,
+                textAlign = TextAlign.Center
+            )
+        } else {
+            Icon(
+                painterResource(R.drawable.ic_warning),
+                contentDescription = null,
+                tint = DomuxColor.Warn,
+                modifier = Modifier.size(56.dp)
+            )
+            Spacer(Modifier.height(16.dp))
+            Text(
+                current.title,
+                style = MaterialTheme.typography.titleLarge,
+                color = DomuxColor.TextBright,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.semantics { heading() }
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                current.help,
+                style = MaterialTheme.typography.bodyMedium,
+                color = DomuxColor.TextMuted,
+                textAlign = TextAlign.Center
+            )
+            Spacer(Modifier.height(24.dp))
+            Button(
+                onClick = ::validateSession,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+            ) { Text("Reintentar") }
+            Spacer(Modifier.height(8.dp))
+            TextButton(
+                onClick = {
+                    Session.clear(context)
+                    navController.navigate("login") { popUpTo("session") { inclusive = true } }
+                },
+                modifier = Modifier.heightIn(min = 48.dp)
+            ) { Text("Iniciar sesión de nuevo") }
+        }
     }
 }

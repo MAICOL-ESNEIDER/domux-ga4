@@ -540,7 +540,7 @@ class _DemoBuilder:
             time_slot = area.full_day_slot if slot == "dia" else area.slots[min(slot, len(area.slots) - 1)]
             if time_slot is None:
                 continue
-            if status in ("aprobada", "activa") and reservation_conflicts(area.id, day.isoformat(), time_slot):
+            if status in ("aprobada", "activa") and reservation_conflicts(area.id, day.isoformat(), time_slot, include_pending=False):
                 continue
             reservation = Reservation(
                 resident_id=owner.id, common_area_id=area.id, date=day.isoformat(), time_slot=time_slot,

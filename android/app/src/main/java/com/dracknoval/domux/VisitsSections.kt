@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -167,19 +168,12 @@ fun VisitListSection(
             DatePickerField("Desde", state.dateFrom, { onDates(it, state.dateTo) })
             DatePickerField("Hasta", state.dateTo, { onDates(state.dateFrom, it) })
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                if (state.page.total > 0) "Mostrando ${state.visits.size} de ${state.page.total} visitas" else "",
-                style = MaterialTheme.typography.bodySmall
-            )
-            TextButton(onClick = onRefresh) { Text("Actualizar") }
-        }
+        // El ícono de recargar de la barra de arriba vuelve a pedir las visitas.
+        OnScreenRefresh(onRefresh)
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
+            // Deja libre abajo el sitio del botón redondo «+ Nuevo».
+            contentPadding = PaddingValues(bottom = 80.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             if (state.visits.isEmpty()) {
