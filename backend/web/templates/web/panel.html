@@ -51,14 +51,13 @@
           <th scope="col">Apartamento</th>
           <th scope="col">Estado</th>
           <th scope="col">Plazo</th>
+          <th scope="col"><span class="sr-only">Abrir</span></th>
         </tr>
       </thead>
       <tbody>
         {% for row in urgent_pqrs %}
         <tr>
-          <td class="nowrap mono">
-            {% if page_exists("web.pqrs_detail") %}<a href="{{ url_for('web.pqrs_detail', pqrs_id=row.id) }}">{{ row.radicado }}</a>{% else %}{{ row.radicado }}{% endif %}
-          </td>
+          <td class="nowrap mono">{{ row.radicado }}</td>
           <td>{{ row.subject }}<br><small class="muted">{{ row.category }}</small></td>
           <td>{{ row.apartment or "—" }}<br><small class="muted">{{ row.residentName }}</small></td>
           <td>{{ status_badge("pqrs", row.status) }}</td>
@@ -66,12 +65,17 @@
             {{ status_badge("semaphore", row.semaphore) }}
             <br><small>{{ deadline_text(row.daysRemaining, row.dueDate) }}</small>
           </td>
+          <td class="actions">
+            {% if page_exists("web.pqrs_detail") %}
+            <a class="btn btn-small" href="{{ url_for('web.pqrs_detail', pqrs_id=row.id) }}">Abrir y responder<span class="sr-only"> la PQRS {{ row.radicado }}</span></a>
+            {% endif %}
+          </td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-  {% if pqrs_link %}<p class="mt-1 mb-0"><a href="{{ pqrs_link }}">Ver todas las PQRS</a></p>{% endif %}
+  {% if pqrs_link %}<p class="mt-1 mb-0"><a class="btn btn-outline btn-small" href="{{ pqrs_link }}">Ver todas las PQRS</a></p>{% endif %}
   {% else %}
   <p class="empty">No hay PQRS en trámite. Todo está al día.</p>
   {% endif %}
@@ -88,36 +92,30 @@
           <th scope="col">Zona</th>
           <th scope="col">Fecha y franja</th>
           <th scope="col">Residente</th>
-          <th scope="col"><span class="sr-only">Decisión</span></th>
+          <th scope="col"><span class="sr-only">Revisar</span></th>
         </tr>
       </thead>
       <tbody>
         {% for row in pending_reservations %}
         <tr>
           <td>
-            {%- if row.commonAreaName and page_exists("web.reservation_detail") -%}
-            <a href="{{ url_for('web.reservation_detail', res_id=row.id) }}">{{ row.commonAreaName }}<span class="sr-only"> del {{ row.date | date_es }}, {{ row.residentName }}</span></a>
-            {%- else -%}{{ row.commonAreaName or "—" }}{%- endif -%}
+            {{ row.commonAreaName or "—" }}
             {% if row.attendees %}<br><small class="muted">{{ plural(row.attendees, "persona", "personas") }}</small>{% endif %}
           </td>
           <td>{{ row.date | date_es }}<br><small class="muted">{{ row.timeSlot }}</small></td>
           <td>{{ row.residentName }}<br><small class="muted">{{ row.apartment or "—" }}</small></td>
           <td class="actions">
-            <form method="post" action="{{ url_for('web.reservation_decide', res_id=row.id) }}" class="inline">
-              {{ csrf_input() }}
-              <input type="hidden" name="next" value="{{ url_for('web.panel') }}">
-              <button type="submit" class="btn btn-small" name="decision" value="aprobada">Aprobar</button>
-              <button type="submit" class="btn btn-danger btn-small" name="decision" value="rechazada"
-                      data-confirm="¿Rechazar la reserva de {{ row.residentName }}? Se le avisará al residente."
-                      data-confirm-label="Rechazar">Rechazar</button>
-            </form>
+            {% if page_exists("web.reservation_detail") %}
+            {# Antes de aprobar se confirma el pago o se resuelven dudas por el chat: se decide en la reserva, no aquí. #}
+            <a class="btn btn-small" href="{{ url_for('web.reservation_detail', res_id=row.id) }}">Revisar y responder<span class="sr-only"> la reserva de {{ row.residentName }}</span></a>
+            {% endif %}
           </td>
         </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-  {% if reservations_link %}<p class="mt-1 mb-0"><a href="{{ reservations_link }}">Ver todas las reservas</a></p>{% endif %}
+  {% if reservations_link %}<p class="mt-1 mb-0"><a class="btn btn-outline btn-small" href="{{ reservations_link }}">Ver todas las reservas</a></p>{% endif %}
   {% else %}
   <p class="empty">No hay reservas esperando decisión.</p>
   {% endif %}

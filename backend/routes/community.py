@@ -1203,6 +1203,7 @@ def update_reservation_status(res_id):
         reservation.date,
         reservation.time_slot,
         exclude_id=reservation.id,
+        include_pending=False,
     ):
         return error_response(409, "Ese horario ya no está disponible")
 
@@ -1231,6 +1232,7 @@ def update_reservation_status(res_id):
             reservation.common_area_id,
             reservation.date,
             reservation.time_slot,
+            include_pending=False,
         ):
             return error_response(409, "Ese horario ya no está disponible")
         raise

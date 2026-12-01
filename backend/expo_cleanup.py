@@ -163,7 +163,7 @@ def _renew_reservations(now):
                 author_id=message.author_id, author_role=message.author_role, message=message.message,
                 created_at=now - timedelta(hours=20),
             ))
-        conflict = old.status in ("aprobada", "activa") and reservation_conflicts(old.common_area_id, new_day, old.time_slot)
+        conflict = old.status in ("aprobada", "activa") and reservation_conflicts(old.common_area_id, new_day, old.time_slot, include_pending=False)
         _delete(old)
         if not conflict:
             db.session.add(copy)

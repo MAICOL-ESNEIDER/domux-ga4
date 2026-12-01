@@ -130,6 +130,7 @@
       <form method="post" action="{{ url_for('web.reservation_decide', res_id=selected.id) }}" aria-labelledby="decision-title">
         {{ csrf_input() }}
         <input type="hidden" name="next" value="{{ url_for('web.reservation_detail', res_id=selected.id, **list_args) }}">
+        <p class="help">Antes de aprobar, confirma el pago o resuelve las dudas en la conversación. Mientras decides, la franja queda apartada para este residente: si la rechazas, se libera para los demás.</p>
         <p class="help">Si la vas a rechazar, escríbele antes el motivo en la conversación: una reserva rechazada ya no recibe mensajes.</p>
         <div class="form-actions">
           <button type="submit" class="btn" name="decision" value="aprobada"{% if selected.slotTaken %} disabled aria-describedby="slot-taken"{% endif %}>Aprobar</button>

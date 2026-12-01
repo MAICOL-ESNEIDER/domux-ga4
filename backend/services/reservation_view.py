@@ -211,6 +211,7 @@ def detail_dict(reservation):
         message["hasMedia"] = bool(message.pop("mediaUrl"))
     data["slotTaken"] = reservation.status in PENDING_RESERVATION_STATUSES and reservation_conflicts(
         reservation.common_area_id, reservation.date, reservation.time_slot, exclude_id=reservation.id,
+        include_pending=False,
     )
     return data
 

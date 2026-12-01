@@ -11,8 +11,12 @@ from datetime import date, timedelta
 from models import Reservation
 from services.zone_rules import is_maintenance_day, slots_overlap
 
-#: Las que ocupan la franja: las pendientes todavía no (RN-019).
+#: Las que ya quedaron confirmadas (la administración las aprobó).
 ACTIVE_RESERVATION_STATUSES = ("activa", "aprobada")
+
+#: Las que ocupan la franja para los demás residentes: desde que se pide, la franja queda apartada;
+#: si la administración la rechaza o se cancela, se libera sola (RN-019).
+SLOT_HOLDING_RESERVATION_STATUSES = ("pendiente", "activa", "aprobada")
 
 #: Las que cuentan para los límites diario y semanal del residente.
 LIMIT_RESERVATION_STATUSES = ("pendiente", "activa", "aprobada")
@@ -27,16 +31,19 @@ CANCELLABLE_RESERVATION_STATUSES = ("pendiente", "activa", "aprobada")
 CLOSED_RESERVATION_STATUSES = ("rechazada", "cancelada")
 
 
-def reservation_conflicts(common_area_id, day, time_slot, exclude_id=None):
-    """True si la franja se cruza con otra reserva activa o aprobada de la zona (RN-019).
+def reservation_conflicts(common_area_id, day, time_slot, exclude_id=None, include_pending=True):
+    """True si la franja se cruza con otra reserva de la zona que la tiene apartada (RN-019).
 
+    Por defecto también cuentan las pendientes: quien pide primero aparta la franja. Con
+    ``include_pending=False`` solo cuentan las ya aprobadas (lo usa la administración al decidir).
     Se compara por horas, no por el texto: aunque la zona cambie de horario, dos
     franjas que se pisan siguen contando como cruce.
     """
+    statuses = SLOT_HOLDING_RESERVATION_STATUSES if include_pending else ACTIVE_RESERVATION_STATUSES
     query = Reservation.query.with_entities(Reservation.time_slot).filter(
         Reservation.common_area_id == common_area_id,
         Reservation.date == day,
-        Reservation.status.in_(ACTIVE_RESERVATION_STATUSES),
+        Reservation.status.in_(statuses),
     )
     if exclude_id is not None:
         query = query.filter(Reservation.id != exclude_id)
@@ -49,7 +56,7 @@ def _taken_slots(common_area_id, day):
         for (slot,) in Reservation.query.with_entities(Reservation.time_slot).filter(
             Reservation.common_area_id == common_area_id,
             Reservation.date == day,
-            Reservation.status.in_(ACTIVE_RESERVATION_STATUSES),
+            Reservation.status.in_(SLOT_HOLDING_RESERVATION_STATUSES),
         ).all()
     ]
 
@@ -88,7 +95,7 @@ def month_calendar(area, year, month):
     for day, slot in Reservation.query.with_entities(Reservation.date, Reservation.time_slot).filter(
         Reservation.common_area_id == area.id,
         Reservation.date.like(f"{prefix}%"),
-        Reservation.status.in_(ACTIVE_RESERVATION_STATUSES),
+        Reservation.status.in_(SLOT_HOLDING_RESERVATION_STATUSES),
     ).all():
         taken_by_day[day].append(slot)
     slots = area.slots

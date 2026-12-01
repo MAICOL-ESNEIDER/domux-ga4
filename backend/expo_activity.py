@@ -247,7 +247,7 @@ class _ExpoBuilder(_DemoBuilder):
                 resident_id=owner.id, common_area_id=area.id, date=day.isoformat(), time_slot=time_slot
             ).first() is not None:
                 continue
-            if status in ("aprobada", "activa") and reservation_conflicts(area.id, day.isoformat(), time_slot):
+            if status in ("aprobada", "activa") and reservation_conflicts(area.id, day.isoformat(), time_slot, include_pending=False):
                 continue
             reservation = Reservation(
                 resident_id=owner.id, common_area_id=area.id, date=day.isoformat(), time_slot=time_slot,
