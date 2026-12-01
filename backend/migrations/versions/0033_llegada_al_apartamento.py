@@ -3,7 +3,7 @@
 Sirve para que un residente que llega a un apartamento no vea las visitas que se registraron antes de su
 llegada. En las cuentas que ya existen queda vacío (sin límite): no se esconde nada de lo que ya veían.
 
-Revision ID: 0033_desde_cuando_vive_en_su_apartamento
+Revision ID: 0033_llegada_al_apartamento
 Revises: 0032_cuando_cambio_su_clave
 Create Date: 2026-12-01 01:10:00.000000
 
@@ -12,7 +12,7 @@ from alembic import op
 import sqlalchemy as sa
 
 
-revision = '0033_desde_cuando_vive_en_su_apartamento'
+revision = '0033_llegada_al_apartamento'
 down_revision = '0032_cuando_cambio_su_clave'
 branch_labels = None
 depends_on = None

@@ -380,5 +380,17 @@ class ReservarIntentoTests(Auditoria4Base):
         self.assertEqual(LoginAttempt.query.filter_by(subject="y@test.local").one().failed_count, 1)
 
 
+class MigracionesTests(unittest.TestCase):
+    def test_los_nombres_de_las_migraciones_caben_en_postgresql(self):
+        """PostgreSQL guarda el nombre de la versión en 32 letras; SQLite no avisa si se pasa."""
+        import re
+        from pathlib import Path
+        carpeta = Path(__file__).resolve().parent.parent / "migrations" / "versions"
+        for archivo in carpeta.glob("*.py"):
+            encontrado = re.search(r"^revision = '([^']+)'", archivo.read_text(encoding="utf-8"), re.M)
+            self.assertIsNotNone(encontrado, archivo.name)
+            self.assertLessEqual(len(encontrado.group(1)), 32, archivo.name)
+
+
 if __name__ == "__main__":
     unittest.main()
