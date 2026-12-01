@@ -207,7 +207,9 @@ class LoginViewModel : DomuxViewModel() {
                 RecentAccountsStore.remember(appContext, RecentAccount(email, nameOf(user)))
             }
             PushRegistration.registerAfterAuthentication(appContext)
-            _state.update { it.copy(password = "", loggedIn = true) }
+            // La contraseña se borra al entrar bien; «attempted» vuelve a false para que el campo vacío
+            // no se vea rojo («La contraseña es obligatoria») justo antes de pasar al inicio.
+            _state.update { it.copy(password = "", attempted = false, loggedIn = true) }
         }
     }
 
