@@ -300,7 +300,7 @@ Aquí quedan las ideas que el proyecto tuvo antes y que ya no rigen. No se borra
 | --- | --- | --- | --- | --- | --- |
 | R-01 | Producto SaaS para muchos conjuntos (multi-tenant), como aplicación web instalable (PWA) y con una página pública de presentación (landing). | Entrega final del proyecto integrador (junio); épicas viejas de Jira de multi-tenant y PWA; tareas de la landing, SCRUM-120 a SCRUM-124. | App Android y página web solo de administración, para una sola unidad. | DEC-003, DEC-006 y DEC-020 | Reemplazada |
 | R-02 | Servidor en Node.js (Fastify y Prisma) y web en Next.js, en un solo repositorio para varios conjuntos. | Repositorio SebasLein/Final\_Project\_v4 (septiembre). | Servidor y web en Flask; app en Kotlin. | DEC-036 a DEC-038 y DEC-009 | Reemplazada |
-| R-03 | Base de datos PostgreSQL en la nube Neon. | Tarea de Jira "Implementar Neon" (SCRUM-131), marcada como finalizada. | PostgreSQL en local, con los cambios hechos por Flask-Migrate. | DEC-039 | Reemplazada |
+| R-03 | Base de datos PostgreSQL en la nube Neon. | Tarea de Jira "Implementar Neon" (SCRUM-131), que hoy está descartada. | PostgreSQL en local, con los cambios hechos por Flask-Migrate. | DEC-039 | Reemplazada |
 | R-04 | Recuperar la contraseña por correo con un enlace válido por 15 minutos. | Entrega final de junio (RF-02 y HU-012 de ese documento). | En la reducida la restablece el administrador; el correo queda para la completa. | DEC-027 | Reemplazada |
 | R-05 | Bloqueo tras 3 intentos por 30 minutos (diagrama BPMN) o tras 5 intentos por 15 minutos (diagrama de secuencia), y doble factor (2FA) para roles críticos. | Entrega final de junio; historia vieja SCRUM-54. | Bloqueo tras 5 intentos y sin doble factor. SCRUM-54 quedó descartada en Jira. | DEC-026 | Reemplazada |
 | R-06 | Estado de pago informativo dentro del MVP. | "Documentación DOMUX MVP Actualizada" (octubre). | Toda la parte financiera pasa a la versión completa. | DEC-013 | Reemplazada |
@@ -329,7 +329,7 @@ Estas preguntas siguen sin respuesta. Cuando se respondan, cada una se convierte
 | --- | --- | --- | --- | --- |
 | P-04 | Conjunto real para el piloto, después de la entrega del 1 de diciembre. | Las pruebas de la reducida usan una unidad inventada (DEC-072); el piloto con usuarios reales sigue pendiente. | Maicol | DEC-007 y DEC-072 |
 | P-05 | Orden de las columnas del tablero de Jira. | Las tareas nuevas aparecen en "En curso" en lugar de "Tareas por hacer". | Sebastián, en TT-025 (SCRUM-236) | Tablero del Sprint VR-1 |
-| P-06 | Evidencia de la tarea "Implementar Neon" (SCRUM-131). | Está finalizada en Jira, pero el repositorio no usa Neon: tiene SQLite en local y una base de datos de Render. | El equipo | DEC-039 y R-03 |
+| P-06 | Evidencia de la tarea "Implementar Neon" (SCRUM-131). | Está descartada en Jira porque el repositorio no usa Neon: tiene SQLite en local y una base de datos de Render. | El equipo | DEC-039 y R-03 |
 | P-10 | Fechas exactas de las decisiones que vienen del Documento maestro y de la encuesta. | Hoy aparecen como rangos (por ejemplo, 21–27 oct). | Maicol | Columna Fecha de las secciones 5 a 13 |
 
 **Resueltos en la versión 1.1.** P-01: Sebastián y Nicolás aprobaron DEC-001 a DEC-070. P-02: la carpeta Documentacion\_Proyecto\_ADSO la creó Sebastián por iniciativa propia (DEC-070). P-03: el centro de formación es el CTMA (datos del documento). P-08: los datos de visitantes se guardan 12 meses (DEC-074). P-09: un vehículo visitante puede quedarse máximo 3 días (DEC-073).
