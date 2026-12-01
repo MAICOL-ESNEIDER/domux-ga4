@@ -111,7 +111,7 @@ fun GuardActivityScreen(navController: NavController, viewModel: GuardActivityVi
                 DomuxMessageBanner(state.message, state.messageIsError) { viewModel.dismissMessage() }
             }
             if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-            OutlinedButton(onClick = { viewModel.refresh() }, modifier = Modifier.fillMaxWidth()) { Text("Actualizar") }
+            OnScreenRefresh { viewModel.refresh() }
 
             ActivitySection("Visitas que entraron o salieron (${state.visits.size})", state.visits.isEmpty(), "Hoy no ha entrado nadie.") {
                 state.visits.forEach { visit ->

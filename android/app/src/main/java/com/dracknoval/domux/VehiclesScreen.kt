@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -198,8 +199,12 @@ private fun SpotBoardSection(
     onExit: (VisitorVehicleEntryData) -> Unit
 ) {
     val board = state.board
+    // El ícono de recargar de la barra de arriba vuelve a pedir el tablero de parqueaderos.
+    OnScreenRefresh(onRefresh)
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
+        // Deja libre abajo el sitio del botón redondo «+ Nuevo».
+        contentPadding = PaddingValues(bottom = 80.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)
     ) {
         item {
@@ -226,7 +231,6 @@ private fun SpotBoardSection(
                             Text("No quedan parqueaderos libres.")
                         }
                     }
-                    TextButton(onClick = onRefresh) { Text("Actualizar tablero") }
                 }
             }
         }
@@ -596,6 +600,8 @@ private fun ResidentVehiclesSection(
         )
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
+            // Deja libre abajo el sitio del botón redondo «+ Nuevo».
+            contentPadding = PaddingValues(bottom = 80.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             if (shown.isEmpty()) {
@@ -719,23 +725,12 @@ private fun VehicleHistorySection(
                 DomuxFilterOption("Pasaron el tiempo máximo", state.entriesOverdueOnly) { onFilter(false, true) }
             }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            if (state.entriesPage.total > 0) {
-                Text(
-                    "Mostrando ${state.entries.size} de ${state.entriesPage.total}",
-                    style = MaterialTheme.typography.bodySmall
-                )
-            } else {
-                Text("", style = MaterialTheme.typography.bodySmall)
-            }
-            TextButton(onClick = onRefresh) { Text("Actualizar") }
-        }
+        // El ícono de recargar de la barra de arriba vuelve a pedir el historial.
+        OnScreenRefresh(onRefresh)
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
+            // Deja libre abajo el sitio del botón redondo «+ Nuevo».
+            contentPadding = PaddingValues(bottom = 80.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             if (state.entries.isEmpty()) {

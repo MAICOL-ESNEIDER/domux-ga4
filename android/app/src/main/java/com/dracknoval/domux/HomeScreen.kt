@@ -41,6 +41,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -68,6 +69,7 @@ import com.dracknoval.domux.data.Visit
 import com.dracknoval.domux.ui.theme.DomuxColor
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.launch
 
 /** true si el celular no deja mostrar avisos: desde Android 13 hay que pedir el permiso. */
 private fun notificationPermissionMissing(context: Context): Boolean =
@@ -121,6 +123,16 @@ fun HomeScreen(navController: NavController, viewModel: HomeViewModel = viewMode
                 else if (notificationPermissionMissing(context)) viewModel.setPermissionMissing(true)
             }
             delay(30_000)
+        }
+    }
+
+    // El ícono de recargar de la barra de arriba vuelve a pedir los avisos, los números del inicio
+    // y los datos de la unidad.
+    val refreshScope = rememberCoroutineScope()
+    OnScreenRefresh {
+        refreshScope.launch {
+            viewModel.refresh()
+            if (Session.token != null) ComplexInfoStore.refresh()
         }
     }
 

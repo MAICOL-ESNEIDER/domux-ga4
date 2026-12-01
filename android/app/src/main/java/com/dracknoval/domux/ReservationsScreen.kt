@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -87,6 +88,8 @@ fun ReservationsScreen(
     var confirmation by remember { mutableStateOf<ReservationConfirmation?>(null) }
 
     LaunchedEffect(Unit) { viewModel.start() }
+    // El ícono de recargar de la barra de arriba vuelve a pedir las reservas.
+    OnScreenRefresh { viewModel.refresh() }
     LaunchedEffect(targetResidentId) {
         if (targetResidentId != null) viewModel.useResident(targetResidentId)
     }
@@ -200,6 +203,8 @@ private fun ReservationList(
         if (state.loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
+            // Deja libre abajo el sitio del botón redondo «+ Nuevo».
+            contentPadding = PaddingValues(bottom = 80.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             // Las archivadas se ven aquí; el respaldo en Excel y archivar se hacen en la web, desde el computador.
