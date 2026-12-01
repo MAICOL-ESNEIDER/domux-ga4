@@ -51,3 +51,9 @@ android/.artifacts/
 *.p12
 *.jks
 *.keystore
+
+# Copias de la base y descargas con datos personales: no se suben al repositorio
+DOMUX_copia_*.json.gz
+DOMUX_archivo_*.json.gz
+DOMUX_*.xlsx
+backend/DOMUX_*.xlsx

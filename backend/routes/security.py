@@ -1023,6 +1023,10 @@ def enter_visit_qr(token):
         or visit.resident_id != qr_pass.resident_id
         or visit.qr_pass_id not in (None, qr_pass.id)
         or visit.approval_status == "rechazada"
+        # Una visita de un apartamento anterior de ese residente no se une a un QR de su apartamento de hoy.
+        or (visit.apartment_id is not None and visit.apartment_id != (
+            qr_pass.resident.apartment_id if qr_pass.resident else None
+        ))
     ):
         return error_response(400, "El registro no puede vincularse a este código QR.")
     visitor_name = data.get("visitorName")

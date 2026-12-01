@@ -12,6 +12,7 @@ import os
 
 from sqlalchemy import func, inspect
 
+from config import is_production
 from demo_data import demo_account_vars
 from extensions import db
 from models import (
@@ -34,11 +35,16 @@ from models import (
 logger = logging.getLogger(__name__)
 
 ACTION_VAR = "DOMUX_EXPO_ACCION"
+CONFIRM_VAR = "DOMUX_EXPO_CONFIRMAR_PRODUCCION"
 
 
 def requested_action():
     """La acción pedida con la variable de entorno (``inspeccionar``) o None."""
     value = os.environ.get(ACTION_VAR, "").strip().lower()
+    if value and is_production() and os.environ.get(CONFIRM_VAR, "").strip().upper() != "SI":
+        # Cargar o limpiar datos en un servidor real no debe pasar por un descuido: pide una segunda variable.
+        _line(f"{ACTION_VAR} se ignora en producción. Para usarla, agrega {CONFIRM_VAR}=SI.")
+        return None
     return value or None
 
 

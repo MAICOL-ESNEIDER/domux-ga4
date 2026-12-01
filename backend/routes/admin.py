@@ -27,8 +27,8 @@ from services.login_attempt_service import (
     LOGIN,
     PIN,
     register_failure,
+    reserve_attempt,
     register_success,
-    seconds_locked,
 )
 from services.excel_service import (
     MIME_XLSX,
@@ -36,7 +36,9 @@ from services.excel_service import (
     generate_legal_report_xlsx,
     import_census_from_bytes,
 )
-from services.household_service import parse_members, parse_pets, parse_vehicles, sync_items
+from services.household_service import (
+    parse_members, parse_pets, parse_vehicles, retire_household_if_empty, sync_items,
+)
 from services.structure_service import (
     apartment_by_text,
     apartment_from_payload,
@@ -256,6 +258,7 @@ def create_user():
         parental_consent=profile["parental_consent"],
         data_processing_consent=role == "RESIDENT",
         data_processing_consent_at=utc_now() if role == "RESIDENT" else None,
+        apartment_since=utc_now() if role == "RESIDENT" and apartment is not None else None,
         is_active=True,
         # La contraseña la escribió el administrador: es temporal y la persona pone una propia al entrar.
         must_change_password=True,
@@ -385,8 +388,13 @@ def _update_active_flag(user, data):
     was_active = user.is_active
     user.is_active = data["isActive"]
     if was_active and not user.is_active:
-        add_audit_log("user", user.id, "deactivated", _close_access_of_deactivated_user(user))
+        # Primero se cuentan y quitan los avisos; después se cierran las sesiones (que también los borran).
+        details = _close_access_of_deactivated_user(user)
+        close_sessions(user)
+        add_audit_log("user", user.id, "deactivated", details)
     elif not was_active and user.is_active:
+        # Una sesión de antes de la baja no debe volver a servir al reactivar la cuenta.
+        close_sessions(user)
         add_audit_log("user", user.id, "reactivated")
 
 
@@ -408,10 +416,21 @@ def update_user(user_id):
         return error_response(404, "Usuario no encontrado")
 
     _refuse_own_lockout(user, data)
+    old_apartment, old_role, old_active = user.apartment_ref, user.role, user.is_active
     _update_personal_data(user, data)
     _update_role(user, data)
     _update_occupancy_and_apartment(user, data)
     _update_active_flag(user, data)
+    if user.role == "RESIDENT" and user.apartment_ref is not None and (
+        old_apartment is not user.apartment_ref or old_role != user.role
+    ):
+        # Llegó a este apartamento (o pasó a ser residente): desde hoy ve sus visitas.
+        user.apartment_since = utc_now()
+    if old_apartment is not None and (
+        old_apartment is not user.apartment_ref or old_role != user.role or old_active != user.is_active
+    ):
+        # Si el hogar se quedó sin residentes activos, su ficha se retira: no pasa al siguiente ocupante.
+        retire_household_if_empty(old_apartment, g.current_user)
     # La administración revisó la ficha: el contacto que cambió el residente queda verificado.
     if data.get("contactVerified") is True:
         user.contact_unverified = False
@@ -651,7 +670,7 @@ def get_resident_unit_profile():
     unit = user.apartment_ref.unit
     if unit is None:
         return error_response(404, "No se encontró la ficha de tu apartamento.")
-    return jsonify({"unit": unit.to_dict()})
+    return jsonify({"unit": unit.to_dict(for_resident=True)})
 
 
 @bp.put("/profile")
@@ -696,7 +715,7 @@ def update_resident_profile():
     )
     if changes_contact:
         attempts_key = (user.email or "").strip().lower()[:160]
-        wait = seconds_locked(LOGIN, attempts_key)
+        wait = reserve_attempt(LOGIN, attempts_key)
         if wait:
             return locked_response(wait)
         password = data.get("currentPassword")

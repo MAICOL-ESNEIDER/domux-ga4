@@ -15,7 +15,7 @@ from models import User
 from services.audit_service import add_audit_log
 from web import bp
 from web.api import Api
-from services.login_attempt_service import LOGIN, register_failure, register_success, seconds_locked
+from services.login_attempt_service import LOGIN, register_failure, register_success, reserve_attempt
 from web.security import (
     current_admin,
     end_session,
@@ -104,7 +104,7 @@ def password_confirm_submit():
     next_url = safe_next(request.form.get("next"))
     user = g.web_user
     attempts_key = user.email.strip().lower()[:160]
-    if seconds_locked(LOGIN, attempts_key):
+    if reserve_attempt(LOGIN, attempts_key):
         end_session()
         flash("Demasiados intentos fallidos. Espera 15 minutos e inicia sesión de nuevo.", "error")
         return redirect(url_for("web.login"))

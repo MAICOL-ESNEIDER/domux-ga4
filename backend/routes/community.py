@@ -571,6 +571,8 @@ def respond_pqrs(pqrs_id):
 #: Tope de una conversación (PQRS o reserva) para quien escribe como residente: sin tope, una sola persona
 #: podía llenar la base con archivos de 6 MB y dejar al servidor sin memoria al cargar la conversación.
 MAX_CONVERSATION_MESSAGES = 200
+#: Largo máximo del texto de un mensaje: sin él, un solo mensaje podía pesar casi lo que permite la solicitud.
+MAX_MESSAGE_CHARS = 2000
 MAX_CONVERSATION_ATTACHMENT_BYTES = 60 * 1024 * 1024
 
 
@@ -599,6 +601,8 @@ def add_pqrs_message(pqrs_id):
     message = data.get("message")
     if message is not None and not isinstance(message, str):
         return error_response(400, "El mensaje debe ser texto.")
+    if message is not None and len(message) > MAX_MESSAGE_CHARS:
+        return error_response(400, f"El mensaje no puede tener más de {MAX_MESSAGE_CHARS} caracteres.")
     if not (message and message.strip()) and not data.get("mediaUrl"):
         return error_response(400, "Escribe un mensaje o adjunta un archivo.")
 
@@ -1245,6 +1249,8 @@ def add_reservation_message(res_id):
     message = data.get("message")
     if message is not None and not isinstance(message, str):
         return error_response(400, "El mensaje debe ser texto.")
+    if message is not None and len(message) > MAX_MESSAGE_CHARS:
+        return error_response(400, f"El mensaje no puede tener más de {MAX_MESSAGE_CHARS} caracteres.")
     if not (message and message.strip()) and not data.get("mediaUrl"):
         return error_response(400, "Escribe un mensaje o adjunta un archivo.")
 

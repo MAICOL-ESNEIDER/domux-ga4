@@ -13,6 +13,7 @@ from services.login_attempt_service import (
     LOGIN,
     PIN,
     register_failure,
+    reserve_attempt,
     register_success,
     seconds_locked,
 )
@@ -73,7 +74,7 @@ def login():
     # Los intentos se cuentan por correo, exista o no la cuenta (RN-002 y HU-006).
     attempts_key = email[:160]
 
-    wait = seconds_locked(LOGIN, attempts_key)
+    wait = reserve_attempt(LOGIN, attempts_key)
     if wait:
         return locked_response(wait)
 
@@ -165,7 +166,7 @@ def change_own_password():
 
     user = g.current_user
     attempts_key = user.email.strip().lower()[:160]
-    wait = seconds_locked(LOGIN, attempts_key)
+    wait = reserve_attempt(LOGIN, attempts_key)
     if wait:
         return locked_response(wait)
     if not isinstance(data["currentPassword"], str) or not check_password_hash(
@@ -251,7 +252,7 @@ def guard_shift():
         )
 
     subject = str(guard.id)
-    wait = seconds_locked(PIN, subject)
+    wait = reserve_attempt(PIN, subject)
     if wait > LOCK_MINUTES * 60:
         return locked_response(wait, PIN_DISABLED_MESSAGE)
     if wait:

@@ -10,6 +10,7 @@ from datetime import date
 
 from errors import ApiError
 from extensions import db
+from services.audit_service import add_audit_log
 from time_utils import colombia_today
 from validators import (
     HOUSEHOLD_RELATIONSHIPS,
@@ -182,6 +183,35 @@ def _natural_key(source, names):
         raw = source[name] if isinstance(source, dict) else getattr(source, name)
         return str(raw).strip().lower()
     return tuple(value(name) for name in names)
+
+
+def retire_household_if_empty(apartment, actor):
+    """Retira (sin borrar) la ficha del hogar cuando el apartamento se queda sin residentes activos.
+
+    Así quien llegue después no recibe los integrantes, las mascotas, los vehículos ni el seguro del hogar
+    anterior. Si todavía vive alguien activo, no toca nada. Es la única función para todos los caminos:
+    desactivar, mudar, cambiar de rol y la mudanza por censo. Devuelve cuántos registros retiró.
+    """
+    if apartment is None or apartment.unit is None:
+        return 0
+    # Se lee el estado ya guardado: los cambios de esta misma solicitud todavía están en la sesión.
+    db.session.flush()
+    db.session.expire(apartment, ["residents"])
+    if apartment.active_residents:
+        return 0
+    unit = apartment.unit
+    retired = 0
+    for item in (*unit.active_members, *unit.active_pets, *unit.active_vehicles):
+        item.retire(actor)
+        retired += 1
+    had_insurance = bool(unit.pet_insurance or unit.pet_insurer)
+    unit.pet_insurance = False
+    unit.pet_insurer = None
+    if retired or had_insurance:
+        add_audit_log("residential_unit", unit.id, "household_cleared_without_residents", {
+            "apartment": unit.apartment, "retired": retired,
+        }, actor=actor)
+    return retired
 
 
 def sync_items(model, unit, current, incoming, actor, natural_key=()):

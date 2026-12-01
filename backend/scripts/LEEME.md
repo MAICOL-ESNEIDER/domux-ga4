@@ -129,7 +129,13 @@ venv\Scripts\python.exe -m scripts.restaurar_copia --ultima --base domux --reemp
 
 4. El programa pide **escribir el nombre de la base** para confirmar, borra la base dañada y deja la copia en su lugar.
    Lo que se guardó después de la copia se pierde.
-5. Vuelve a encender el servidor y revisa que los datos estén.
+5. **Antes de encender el servidor, cambia `JWT_SECRET`** por una clave nueva (así dejan de servir todas las sesiones
+   abiertas). La copia también devuelve lo que se había quitado después de ella: cuentas desactivadas que vuelven
+   a estar activas, con su rol, contraseña y PIN de entonces; códigos QR que ya estaban anulados; y los avisos al
+   celular que se habían borrado. Saca la lista de bajas y cambios posteriores del registro de auditoría de la
+   base dañada **antes de borrarla**, y vuelve a hacerlos: desactiva esas cuentas, anula los QR y restablece las
+   contraseñas.
+6. Enciende el servidor y revisa que los datos estén.
 
 ## 7. Cuidados importantes
 

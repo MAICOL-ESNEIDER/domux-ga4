@@ -211,6 +211,9 @@ def filtered_visits(
             # Por el apartamento que la visita guardó al registrarse, no por el actual de quien la
             # autorizó: si ese residente se muda, su historial no pasa al hogar nuevo.
             query = query.filter(Visit.apartment_id == user.apartment_id)
+            if user.apartment_since is not None:
+                # Quien llega a un apartamento no ve lo que se registró antes de llegar.
+                query = query.filter(Visit.created_at >= user.apartment_since)
     if status:
         if status not in VISIT_STATUSES:
             raise ApiError("Estado de visita inválido.")

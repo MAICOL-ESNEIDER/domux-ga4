@@ -9,6 +9,8 @@ hace el commit, porque una respuesta de error no guarda nada por sí sola.
 from datetime import timedelta
 from math import ceil
 
+from flask import g, has_request_context
+from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 
 from extensions import db
@@ -57,22 +59,70 @@ def seconds_locked(kind, subject):
     return max(0, ceil((row.locked_until - utc_now()).total_seconds()))
 
 
+def _count_attempt(kind, row, now):
+    """Suma un intento a la fila con una sola instrucción en la base (dos solicitudes a la vez no se pisan).
+
+    En la contraseña, si el bloqueo anterior ya terminó, el conteo empieza de cero; en el PIN solo se quita
+    la marca de bloqueo vencida y los fallos siguen sumándose.
+    """
+    expired = (LoginAttempt.id == row.id, LoginAttempt.locked_until.is_not(None), LoginAttempt.locked_until <= now)
+    reset = {"locked_until": None} if kind == PIN else {"failed_count": 0, "locked_until": None}
+    db.session.execute(update(LoginAttempt).where(*expired).values(**reset))
+    db.session.execute(
+        update(LoginAttempt)
+        .where(LoginAttempt.id == row.id)
+        .values(failed_count=LoginAttempt.failed_count + 1, last_failed_at=now)
+    )
+    db.session.refresh(row)
+
+
+def _reserved():
+    """Los intentos que esta misma solicitud ya contó con ``reserve_attempt``."""
+    if not has_request_context():
+        return set()
+    return g.setdefault("reserved_attempts", set())
+
+
+def reserve_attempt(kind, subject):
+    """Cuenta el intento ANTES de comprobar la contraseña y dice cuántos segundos falta si ya está bloqueado.
+
+    Así las solicitudes que llegan a la vez para la misma cuenta hacen fila en la base: la sexta ya no alcanza a
+    probar nada, aunque haya llegado antes de que la quinta terminara. Si la contraseña es correcta,
+    ``register_success`` deja el conteo en cero; si falla, ``register_failure`` no lo vuelve a sumar.
+    Devuelve 0 cuando se puede comprobar la contraseña.
+    """
+    wait = seconds_locked(kind, subject)
+    if wait:
+        return wait
+    now = utc_now()
+    row = _find_or_create(kind, subject)
+    _count_attempt(kind, row, now)
+    if kind == PIN:
+        if row.failed_count > PIN_HARD_LIMIT:
+            row.locked_until = now + timedelta(days=PIN_DISABLED_DAYS)
+            return seconds_locked(kind, subject)
+    elif row.failed_count > MAX_FAILED_ATTEMPTS:
+        row.locked_until = now + timedelta(minutes=LOCK_MINUTES)
+        return LOCK_MINUTES * 60
+    _reserved().add((kind, subject))
+    return 0
+
+
 def register_failure(kind, subject):
     """Cuenta un intento fallido y bloquea al llegar al límite.
 
-    Devuelve True si después de este intento quedó bloqueado. En la contraseña, si el bloqueo
-    anterior ya terminó, el conteo empieza de cero. En el PIN no: sus fallos se acumulan hasta
-    ``PIN_HARD_LIMIT``, y entonces queda inhabilitado hasta que la administración asigne uno nuevo.
+    Devuelve True si después de este intento quedó bloqueado. Si la solicitud ya lo contó con
+    ``reserve_attempt``, no lo suma otra vez. En el PIN, sus fallos se acumulan hasta ``PIN_HARD_LIMIT``,
+    y entonces queda inhabilitado hasta que la administración asigne uno nuevo.
     """
     now = utc_now()
     row = _find_or_create(kind, subject)
-    expired = row.locked_until is not None and row.locked_until <= now
-    if expired:
-        row.locked_until = None
-        if kind != PIN:
-            row.failed_count = 0
-    row.failed_count += 1
-    row.last_failed_at = now
+    reserved = _reserved()
+    if (kind, subject) in reserved:
+        reserved.discard((kind, subject))
+        db.session.refresh(row)
+    else:
+        _count_attempt(kind, row, now)
     if kind == PIN:
         if row.failed_count >= PIN_HARD_LIMIT:
             row.locked_until = now + timedelta(days=PIN_DISABLED_DAYS)

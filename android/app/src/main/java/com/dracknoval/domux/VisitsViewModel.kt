@@ -335,7 +335,15 @@ class VisitsViewModel : DomuxViewModel() {
 
     private suspend fun inspectQr(token: String) {
         val response = attempt("No se pudo consultar el QR") { api.inspectVisitQr(auth(), token) } ?: return
-        _state.update { it.copy(scannedToken = token, qrInspection = response.body()) }
+        _state.update {
+            it.copy(
+                scannedToken = token,
+                qrInspection = response.body(),
+                // El vehículo pendiente es de un solo QR: al escanear otro no se arrastra (se enviaría la placa del
+                // segundo con la visita del primero). Al volver a consultar el mismo QR sí se conserva.
+                qrVehicleVisitId = if (it.scannedToken == token) it.qrVehicleVisitId else null
+            )
+        }
     }
 
     /** Entrada de una persona nueva por el QR escaneado (HU-033: el nombre puede venir de la lista del QR). */
