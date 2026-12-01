@@ -159,6 +159,9 @@ class User(db.Model):
     must_change_password = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())
     # Cuándo se cambió la contraseña (la persona o la administración). El arranque del servidor no vuelve
     # a poner la contraseña compartida del entorno en una cuenta de prueba que ya tiene uno de estos cambios.
+    # Desde cuándo vive en su apartamento actual. Un residente no ve las visitas de antes de su llegada.
+    # Vacío = sin límite (cuentas anteriores a este dato y cuentas de prueba).
+    apartment_since = db.Column(db.DateTime, nullable=True)
     password_changed_at = db.Column(db.DateTime, nullable=True)
     data_processing_consent = db.Column(db.Boolean, nullable=False, default=False)
     data_processing_consent_at = db.Column(db.DateTime, nullable=True)

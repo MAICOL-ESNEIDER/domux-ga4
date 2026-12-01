@@ -294,6 +294,8 @@ def _apply_census_user(user, checked, row):
     if checked["document_id"]:
         user.document_id = checked["document_id"]
     user.role = "RESIDENT"
+    if user.id is None or user.apartment_id != checked["apartment"].id:
+        user.apartment_since = utc_now()
     if user.id is not None and user.apartment_id != checked["apartment"].id:
         # La cuenta cambia de hogar: las sesiones que tenía abiertas dejan de servir.
         user.token_version = (user.token_version or 0) + 1

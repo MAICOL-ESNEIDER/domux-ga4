@@ -270,5 +270,115 @@ class TopeDeMensajesYContadorTests(Auditoria4Base):
         self.assertEqual(LoginAttempt.query.filter_by(subject="alguien@test.local").one().failed_count, 3)
 
 
+class VisitasDesdeLaLlegadaTests(Auditoria4Base):
+    def visita(self, nombre, hace_dias):
+        from time_utils import utc_now
+        visit = Visit(resident_id=self.a.id, registered_by=self.guard.id, visitor_name=nombre,
+                      type="visitante", approval_status="aprobada")
+        db.session.add(visit)
+        db.session.flush()
+        visit.apartment_ref = self.a.apartment_ref
+        visit.created_at = utc_now() - timedelta(days=hace_dias)
+        db.session.commit()
+        return visit
+
+    def nombres(self, user):
+        response = self.client.get("/api/visits", headers=self.headers(user))
+        self.assertEqual(response.status_code, 200, response.get_json())
+        body = response.get_json()
+        items = body if isinstance(body, list) else body.get("items") or body.get("visits") or []
+        return sorted(item["visitorName"] for item in items)
+
+    def test_el_residente_nuevo_no_ve_las_visitas_de_antes_de_llegar(self):
+        self.visita("Antigua", hace_dias=10)
+        self.visita("Reciente", hace_dias=0)
+        self.put_user(self.a, isActive=False)
+        # La administración crea la cuenta de la persona que llega.
+        creada = self.client.post("/api/users", json={
+            "name": "Nuevo", "lastName": "Inquilino", "email": "nuevo-a4@test.local", "password": "Clave-nueva-1*",
+            "role": "RESIDENT", "apartmentId": apartment_for(APTO_101).id, "occupancyType": "arrendatario",
+            "dataProcessingConsent": True,
+        }, headers=self.headers(self.admin))
+        self.assertEqual(creada.status_code, 201, creada.get_json())
+        nuevo = User.query.filter_by(email="nuevo-a4@test.local").one()
+        self.assertIsNotNone(nuevo.apartment_since)
+        # Lo que se registró antes de que llegara no sale, ni siquiera lo de hace un momento.
+        nuevo.apartment_since = nuevo.apartment_since + timedelta(hours=1)
+        nuevo.must_change_password = False
+        nuevo.accepted_legal_version = None
+        db.session.commit()
+        self.assertEqual(self.nombres(nuevo), [])
+        # La administración y la portería ven todo.
+        self.assertEqual(self.nombres(self.admin), ["Antigua", "Reciente"])
+
+    def test_una_cuenta_anterior_sin_fecha_de_llegada_sigue_viendo_todo(self):
+        self.visita("Antigua", hace_dias=10)
+        self.assertIsNone(self.a.apartment_since)
+        self.assertEqual(self.nombres(self.a), ["Antigua"])
+
+    def test_mudarse_de_apartamento_marca_la_llegada(self):
+        destino = apartment_for(APTO_202)
+        self.put_user(self.a, apartmentId=destino.id)
+        db.session.refresh(self.a)
+        self.assertIsNotNone(self.a.apartment_since)
+
+
+class PrimerAdministradorTests(Auditoria4Base):
+    def test_crea_la_cuenta_y_no_pisa_una_existente(self):
+        from scripts.crear_admin import create_admin
+        user, reason = create_admin("Primera@Conjunto.com", "Ana", "Pérez", "Clave-segura-1*")
+        self.assertIsNone(reason)
+        self.assertEqual((user.role, user.email, user.is_active), ("ADMIN", "primera@conjunto.com", True))
+        self.assertTrue(AuditLog.query.filter_by(action="first_admin_created").count())
+        otra, motivo = create_admin("primera@conjunto.com", "Otra", "", "Clave-segura-2*")
+        self.assertIsNone(otra)
+        self.assertIn("Ya existe", motivo)
+
+    def test_rechaza_contrasenas_debiles_y_correos_malos(self):
+        from scripts.crear_admin import create_admin
+        self.assertIsNotNone(create_admin("a@b.com", "Ana", "", "corta")[1])
+        self.assertIsNotNone(create_admin("sin-arroba", "Ana", "", "Clave-segura-1*")[1])
+        self.assertIsNotNone(create_admin("a@b.com", " ", "", "Clave-segura-1*")[1])
+
+
+class HerramientasDeExposicionTests(unittest.TestCase):
+    def test_en_produccion_se_ignoran_sin_la_segunda_variable(self):
+        from unittest.mock import patch
+        import expo_data
+        with patch.dict("os.environ", {"DOMUX_EXPO_ACCION": "limpiar", "APP_ENV": "production"}, clear=False):
+            with patch.dict("os.environ", {}, clear=False):
+                import os
+                os.environ.pop("DOMUX_EXPO_CONFIRMAR_PRODUCCION", None)
+                self.assertIsNone(expo_data.requested_action())
+            with patch.dict("os.environ", {"DOMUX_EXPO_CONFIRMAR_PRODUCCION": "SI"}):
+                self.assertEqual(expo_data.requested_action(), "limpiar")
+
+    def test_fuera_de_produccion_funcionan_como_antes(self):
+        from unittest.mock import patch
+        import expo_data
+        with patch.dict("os.environ", {"DOMUX_EXPO_ACCION": "inspeccionar", "APP_ENV": "development"}):
+            import os
+            os.environ.pop("RENDER", None)
+            self.assertEqual(expo_data.requested_action(), "inspeccionar")
+
+
+class ReservarIntentoTests(Auditoria4Base):
+    def test_el_sexto_intento_ya_no_llega_a_probar_la_clave(self):
+        from services.login_attempt_service import LOGIN, reserve_attempt
+        # Cinco solicitudes que llegan a la vez: ninguna termina (no hay fallo registrado todavía).
+        with self.app.test_request_context():
+            resultados = [reserve_attempt(LOGIN, "x@test.local") for _ in range(6)]
+        self.assertEqual(resultados[:5], [0, 0, 0, 0, 0])
+        self.assertGreater(resultados[5], 0)
+
+    def test_un_fallo_reservado_no_se_cuenta_dos_veces(self):
+        from services.login_attempt_service import LOGIN, register_failure, reserve_attempt
+        with self.app.test_request_context():
+            self.assertEqual(reserve_attempt(LOGIN, "y@test.local"), 0)
+            register_failure(LOGIN, "y@test.local")
+            db.session.commit()
+        self.assertEqual(LoginAttempt.query.filter_by(subject="y@test.local").one().failed_count, 1)
+
+
 if __name__ == "__main__":
     unittest.main()

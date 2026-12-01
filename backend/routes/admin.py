@@ -27,8 +27,8 @@ from services.login_attempt_service import (
     LOGIN,
     PIN,
     register_failure,
+    reserve_attempt,
     register_success,
-    seconds_locked,
 )
 from services.excel_service import (
     MIME_XLSX,
@@ -258,6 +258,7 @@ def create_user():
         parental_consent=profile["parental_consent"],
         data_processing_consent=role == "RESIDENT",
         data_processing_consent_at=utc_now() if role == "RESIDENT" else None,
+        apartment_since=utc_now() if role == "RESIDENT" and apartment is not None else None,
         is_active=True,
         # La contraseña la escribió el administrador: es temporal y la persona pone una propia al entrar.
         must_change_password=True,
@@ -420,6 +421,11 @@ def update_user(user_id):
     _update_role(user, data)
     _update_occupancy_and_apartment(user, data)
     _update_active_flag(user, data)
+    if user.role == "RESIDENT" and user.apartment_ref is not None and (
+        old_apartment is not user.apartment_ref or old_role != user.role
+    ):
+        # Llegó a este apartamento (o pasó a ser residente): desde hoy ve sus visitas.
+        user.apartment_since = utc_now()
     if old_apartment is not None and (
         old_apartment is not user.apartment_ref or old_role != user.role or old_active != user.is_active
     ):
@@ -709,7 +715,7 @@ def update_resident_profile():
     )
     if changes_contact:
         attempts_key = (user.email or "").strip().lower()[:160]
-        wait = seconds_locked(LOGIN, attempts_key)
+        wait = reserve_attempt(LOGIN, attempts_key)
         if wait:
             return locked_response(wait)
         password = data.get("currentPassword")
