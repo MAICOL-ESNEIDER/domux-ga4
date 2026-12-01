@@ -91,6 +91,23 @@ class PreferencesWebTests(WebTestCase):
         self.assertIn("data-preferencias", body)
         self.assertIn("data-cuentas-recordadas", body)
 
+    def test_preferences_offers_the_hour_format_with_24_hours_by_default(self):
+        body = self.page("/web/preferencias")
+        self.assertIn("Formato de la hora", body)
+        self.assertRegex(body, r'name="hora" value="24h" checked')
+        self.assertIn('name="hora" value="12h"', body)
+        self.assertIn("data-hora-ejemplo", body)
+        self.assertIn("siguen en 24 horas", body)
+
+    def test_the_hour_format_is_kept_only_in_the_browser_and_skips_the_preferences_page(self):
+        script = (STATIC / "domux.js").read_text(encoding="utf-8")
+        self.assertIn("domux.formatoHora", script)
+        self.assertIn("a. m.", script)
+        self.assertIn('closest("[data-preferencias]")', script)
+        # No se manda nada al servidor: la página sigue sin formularios.
+        main = self.page("/web/preferencias").split('<main id="contenido"', 1)[1]
+        self.assertNotIn("<form", main)
+
     def test_defaults_are_dark_and_normal(self):
         # Desde el 27/11/2026 la web viene en «Oscuro», como la app y la página de presentación.
         body = self.page("/web/preferencias")

@@ -444,6 +444,52 @@
     });
   }
 
+  // --- Formato de la hora ----------------------------------------------------------------------------------
+  // La web escribe las horas en 24 horas (14:30). Quien eligió «12 horas» en Preferencias las ve como
+  // 2:30 p. m.: se cambian en el texto de la página, sin tocar lo que se envía al servidor ni los archivos
+  // que se descargan. Se guarda solo en este navegador.
+  var HOUR_KEY = "domux.formatoHora";
+
+  var toTwelveHours = function (text) {
+    // Solo horas sueltas HH:MM (no segundos, ni números pegados a otros como una dirección con puerto).
+    // Si la hora cierra una frase («a las 07:45.»), el punto de «p. m.» hace de punto final.
+    return text.replace(/(^|[^\d:.])(\d{1,2}):([0-5]\d)(?![\d:])(\.(?!\d))?/g, function (match, before, hour, minutes) {
+      var number = parseInt(hour, 10);
+      if (number > 23) {
+        return match;
+      }
+      var twelve = number % 12 === 0 ? 12 : number % 12;
+      return before + twelve + ":" + minutes + " " + (number >= 12 ? "p. m." : "a. m.");
+    });
+  };
+
+  var hourFormat = "24h";
+  try {
+    hourFormat = window.localStorage.getItem(HOUR_KEY) === "12h" ? "12h" : "24h";
+  } catch (error) {
+    hourFormat = "24h";
+  }
+
+  if (hourFormat === "12h" && document.body) {
+    var skipTags = { SCRIPT: 1, STYLE: 1, TEXTAREA: 1, NOSCRIPT: 1, TEMPLATE: 1 };
+    var walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT, {
+      acceptNode: function (node) {
+        var parent = node.parentElement;
+        if (!parent || skipTags[parent.tagName] || parent.closest("[data-preferencias]")) {
+          return NodeFilter.FILTER_REJECT;
+        }
+        return /\d:\d\d/.test(node.nodeValue) ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_REJECT;
+      }
+    });
+    var textNodes = [];
+    while (walker.nextNode()) {
+      textNodes.push(walker.currentNode);
+    }
+    textNodes.forEach(function (node) {
+      node.nodeValue = toTwelveHours(node.nodeValue);
+    });
+  }
+
   // --- Preferencias: apariencia, tamaño del texto y cuentas recordadas -----------------------------------
   // La página «Preferencias» marca con data-preferencias. Todo se guarda solo en este navegador.
   var preferences = document.querySelector("[data-preferencias]");
@@ -489,6 +535,19 @@
 
     check("apariencia", saved(THEME_KEY, ["auto", "mixto", "oscuro"], "oscuro"));
     check("texto", saved(SIZE_KEY, ["normal", "grande", "muy-grande"], "normal"));
+    check("hora", saved(HOUR_KEY, ["24h", "12h"], "24h"));
+
+    // Un ejemplo con la hora de este momento, escrito como se verá en la web.
+    var hourSample = preferences.querySelector("[data-hora-ejemplo]");
+    var showHourSample = function (format) {
+      if (!hourSample) {
+        return;
+      }
+      var now = new Date();
+      var plain = ("0" + now.getHours()).slice(-2) + ":" + ("0" + now.getMinutes()).slice(-2);
+      hourSample.textContent = "Así se ve la hora: " + (format === "12h" ? toTwelveHours(plain) : plain) + ".";
+    };
+    showHourSample(saved(HOUR_KEY, ["24h", "12h"], "24h"));
 
     preferences.addEventListener("change", function (event) {
       var field = event.target;
@@ -502,6 +561,10 @@
       } else if (field.name === "texto") {
         store(SIZE_KEY, field.value, "normal");
         setAttr("data-texto", field.value, "normal");
+      } else if (field.name === "hora") {
+        // «24 horas» es lo de siempre: no se guarda nada. El cambio se ve en las demás páginas.
+        store(HOUR_KEY, field.value, "24h");
+        showHourSample(field.value);
       }
     });
 
