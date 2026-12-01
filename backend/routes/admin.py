@@ -36,7 +36,9 @@ from services.excel_service import (
     generate_legal_report_xlsx,
     import_census_from_bytes,
 )
-from services.household_service import parse_members, parse_pets, parse_vehicles, sync_items
+from services.household_service import (
+    parse_members, parse_pets, parse_vehicles, retire_household_if_empty, sync_items,
+)
 from services.structure_service import (
     apartment_by_text,
     apartment_from_payload,
@@ -385,8 +387,13 @@ def _update_active_flag(user, data):
     was_active = user.is_active
     user.is_active = data["isActive"]
     if was_active and not user.is_active:
-        add_audit_log("user", user.id, "deactivated", _close_access_of_deactivated_user(user))
+        # Primero se cuentan y quitan los avisos; después se cierran las sesiones (que también los borran).
+        details = _close_access_of_deactivated_user(user)
+        close_sessions(user)
+        add_audit_log("user", user.id, "deactivated", details)
     elif not was_active and user.is_active:
+        # Una sesión de antes de la baja no debe volver a servir al reactivar la cuenta.
+        close_sessions(user)
         add_audit_log("user", user.id, "reactivated")
 
 
@@ -408,10 +415,16 @@ def update_user(user_id):
         return error_response(404, "Usuario no encontrado")
 
     _refuse_own_lockout(user, data)
+    old_apartment, old_role, old_active = user.apartment_ref, user.role, user.is_active
     _update_personal_data(user, data)
     _update_role(user, data)
     _update_occupancy_and_apartment(user, data)
     _update_active_flag(user, data)
+    if old_apartment is not None and (
+        old_apartment is not user.apartment_ref or old_role != user.role or old_active != user.is_active
+    ):
+        # Si el hogar se quedó sin residentes activos, su ficha se retira: no pasa al siguiente ocupante.
+        retire_household_if_empty(old_apartment, g.current_user)
     # La administración revisó la ficha: el contacto que cambió el residente queda verificado.
     if data.get("contactVerified") is True:
         user.contact_unverified = False
@@ -651,7 +664,7 @@ def get_resident_unit_profile():
     unit = user.apartment_ref.unit
     if unit is None:
         return error_response(404, "No se encontró la ficha de tu apartamento.")
-    return jsonify({"unit": unit.to_dict()})
+    return jsonify({"unit": unit.to_dict(for_resident=True)})
 
 
 @bp.put("/profile")

@@ -754,9 +754,11 @@ class ResidentialUnit(db.Model):
     def active_vehicles(self):
         return [vehicle for vehicle in self.vehicles if not vehicle.is_retired]
 
-    def to_dict(self):
+    def to_dict(self, for_resident=False):
+        """La ficha. Con ``for_resident`` (lo que ve un residente) no salen los documentos ni los teléfonos de
+        los integrantes: la app no los usa y son datos personales de otras personas."""
         residents = User.query.filter_by(
-            apartment_id=self.apartment_id, role="RESIDENT"
+            apartment_id=self.apartment_id, role="RESIDENT", is_active=True
         ).order_by(User.occupancy_type, User.name, User.id).all()
         parking_spots = [
             spot.code for spot in self.apartment_ref.active_parking_spots if spot.kind == "residente"
@@ -779,7 +781,7 @@ class ResidentialUnit(db.Model):
             "storageIdentifier": ", ".join(storage_rooms) or None,
             "petInsurance": self.pet_insurance,
             "petInsurer": self.pet_insurer,
-            "members": [member.to_dict() for member in self.active_members],
+            "members": [member.to_dict(for_resident=for_resident) for member in self.active_members],
             "pets": [pet.to_dict() for pet in self.active_pets],
             "vehicles": [vehicle.to_dict() for vehicle in self.active_vehicles],
         }
@@ -802,16 +804,16 @@ class HouseholdMember(RetirableMixin, db.Model):
 
     unit = db.relationship("ResidentialUnit", back_populates="members")
 
-    def to_dict(self):
+    def to_dict(self, for_resident=False):
         return {
             "id": self.id,
             "name": self.name,
             # Vacío sale como null: la app lo devuelve tal cual y el servidor
             # no acepta textos vacíos al guardar la ficha.
             "lastName": self.last_name or None,
-            "documentId": self.document_id,
+            "documentId": "" if for_resident else self.document_id,
             "birthDate": self.birth_date,
-            "phone": self.phone,
+            "phone": None if for_resident else self.phone,
             "relationship": self.relationship,
             "otherRelationship": self.other_relationship,
         }

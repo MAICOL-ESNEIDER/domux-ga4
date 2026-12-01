@@ -29,6 +29,7 @@ from models import (
     User,
     Vehicle,
 )
+from services.household_service import retire_household_if_empty
 from services.structure_service import (
     apartment_by_text,
     assign_parking_codes,
@@ -296,6 +297,9 @@ def _apply_census_user(user, checked, row):
     if user.id is not None and user.apartment_id != checked["apartment"].id:
         # La cuenta cambia de hogar: las sesiones que tenía abiertas dejan de servir.
         user.token_version = (user.token_version or 0) + 1
+        if user.apartment_ref is not None:
+            # El hogar que deja se revisa al final de la importación (si queda vacío, se retira su ficha).
+            db.session.info.setdefault("census_vacated", set()).add(user.apartment_ref)
     user.apartment_ref = checked["apartment"]
     if "occupancy_type" in row:
         user.occupancy_type = checked["occupancy_type"]
@@ -430,6 +434,8 @@ def import_census_from_bytes(
                     else "No se pudo guardar la fila por conflicto con los datos existentes."
                 )
                 errors.append(f"Fila {row_number}: {message}")
+        for vacated in db.session.info.pop("census_vacated", set()):
+            retire_household_if_empty(vacated, actor_user)
         db.session.add(AuditLog(
             entity_type="census",
             entity_id=None,

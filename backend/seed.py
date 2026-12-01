@@ -14,6 +14,7 @@ from pathlib import Path
 from flask import current_app
 from werkzeug.security import check_password_hash, generate_password_hash
 
+from auth import close_sessions
 from config import is_production
 from extensions import db
 from models import (
@@ -175,6 +176,8 @@ def sync_demo_passwords():
                 continue
             new_hash = new_hash or generate_password_hash(password)
             user.password_hash = new_hash
+            # Quien tenía una sesión abierta con la contraseña anterior ya no entra con ella.
+            close_sessions(user)
             changed = True
             logger.info("Contraseña de prueba de %s actualizada desde %s.", user.email, var)
     if changed:

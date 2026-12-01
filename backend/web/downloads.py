@@ -73,6 +73,14 @@ class Lookups:
         return self.apartment(self.apartment_of(user_id))
 
 
+def _visit_apartment_id(row, names):
+    """El apartamento que la visita guardó. Solo en un archivo viejo, que no traía ese dato, se usa el de
+    quien la autorizó; una visita sin apartamento (de la unidad) no se deduce de nadie."""
+    if "apartment_id" in row:
+        return row.get("apartment_id")
+    return names.apartment_of(row.get("resident_id"))
+
+
 def _moment(value):
     """Una fecha guardada (en la base es fecha; en el archivo, texto) como fecha con hora, o None."""
     if isinstance(value, datetime) or value is None:
@@ -153,13 +161,13 @@ TYPES = (
             )),
             ("Tipo", lambda row, names: texts.VISIT_TYPES.get(row.get("type"), row.get("type"))),
             ("Residente", lambda row, names: names.person(row.get("resident_id"))),
-            ("Apartamento", lambda row, names: names.home(row.get("resident_id"))),
+            ("Apartamento", lambda row, names: names.apartment(_visit_apartment_id(row, names)) or "Sin dato"),
             ("Autorización", lambda row, names: _label("visit", row.get("approval_status"))),
             ("Entró", lambda row, names: _when(row.get("entered_at"))),
             ("Salió", lambda row, names: _when(row.get("exited_at"))),
             ("Registró", lambda row, names: names.person(row.get("registered_by"))),
         ),
-        lambda row, names: names.apartment_of(row.get("resident_id")),
+        lambda row, names: _visit_apartment_id(row, names),
     ),
     DownloadType(
         "paquetes", "Paquetes", PackageItem, "created_at", (("paquetes", "packages"),),

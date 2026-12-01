@@ -296,7 +296,8 @@ def register_visitor_entry(data, guard):
     entry = VisitorVehicleEntry(
         plate=plate,
         visit_id=visit.id,
-        apartment_id=visit.resident.apartment_id if visit.resident else None,
+        # El apartamento que la visita guardó, no el actual de quien la autorizó (puede haberse mudado).
+        apartment_id=visit.apartment_id or (visit.resident.apartment_id if visit.resident else None),
         spot_id=spot.id if spot else None,
         shared_spot_id=shared.id if shared else None,
         vehicle_type=vehicle_type,

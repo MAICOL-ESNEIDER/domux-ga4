@@ -9,6 +9,7 @@ hace el commit, porque una respuesta de error no guarda nada por sí sola.
 from datetime import timedelta
 from math import ceil
 
+from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
 
 from extensions import db
@@ -66,13 +67,27 @@ def register_failure(kind, subject):
     """
     now = utc_now()
     row = _find_or_create(kind, subject)
-    expired = row.locked_until is not None and row.locked_until <= now
-    if expired:
-        row.locked_until = None
-        if kind != PIN:
-            row.failed_count = 0
-    row.failed_count += 1
-    row.last_failed_at = now
+    # El conteo se suma en la base con una sola instrucción (no se lee, se suma y se guarda en Python):
+    # si dos solicitudes fallan a la vez, las dos cuentan y ninguna pisa a la otra.
+    if kind != PIN:
+        # En la contraseña, si el bloqueo anterior ya terminó, el conteo empieza de cero.
+        db.session.execute(
+            update(LoginAttempt)
+            .where(LoginAttempt.id == row.id, LoginAttempt.locked_until.is_not(None), LoginAttempt.locked_until <= now)
+            .values(failed_count=0, locked_until=None)
+        )
+    else:
+        db.session.execute(
+            update(LoginAttempt)
+            .where(LoginAttempt.id == row.id, LoginAttempt.locked_until.is_not(None), LoginAttempt.locked_until <= now)
+            .values(locked_until=None)
+        )
+    db.session.execute(
+        update(LoginAttempt)
+        .where(LoginAttempt.id == row.id)
+        .values(failed_count=LoginAttempt.failed_count + 1, last_failed_at=now)
+    )
+    db.session.refresh(row)
     if kind == PIN:
         if row.failed_count >= PIN_HARD_LIMIT:
             row.locked_until = now + timedelta(days=PIN_DISABLED_DAYS)
