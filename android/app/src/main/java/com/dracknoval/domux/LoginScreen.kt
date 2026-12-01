@@ -45,6 +45,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -90,6 +91,10 @@ fun LoginScreen(
     // Mostrar u ocultar la contraseña es solo de la pantalla; por defecto va oculta.
     var showPassword by rememberSaveable { mutableStateOf(false) }
     val passwordFocus = remember { FocusRequester() }
+    // El aviso «correo válido» solo sale cuando la persona termina de escribirlo (sale del campo) o
+    // toca «Entrar». Antes se ponía rojo desde la primera letra, hasta escribir la arroba.
+    var emailLeft by rememberSaveable { mutableStateOf(false) }
+    val showEmailInvalid = state.emailInvalid && (emailLeft || state.attempted)
 
     LaunchedEffect(Unit) { viewModel.loadRecentAccounts(appContext) }
 
@@ -181,13 +186,15 @@ fun LoginScreen(
                         onValueChange = viewModel::onEmail,
                         label = { Text("Correo") },
                         singleLine = true,
-                        isError = state.emailMissing || state.emailInvalid,
+                        isError = state.emailMissing || showEmailInvalid,
                         supportingText = {
                             if (state.emailMissing) Text("El correo es obligatorio")
-                            else if (state.emailInvalid) Text("Ingresa un correo válido")
+                            else if (showEmailInvalid) Text("Ingresa un correo válido")
                         },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email, imeAction = ImeAction.Next),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { if (!it.isFocused && state.email.isNotBlank()) emailLeft = true }
                     )
                 }
                 Spacer(Modifier.height(12.dp))
