@@ -4,6 +4,9 @@ import androidx.lifecycle.viewModelScope
 import com.dracknoval.domux.data.CreateVisitQrPassRequest
 import com.dracknoval.domux.data.ExpectedVisitRequest
 import com.dracknoval.domux.data.RegisterVehicleEntryRequest
+import com.dracknoval.domux.data.QrArchiveRequest
+import com.dracknoval.domux.data.QrLabelRequest
+import com.dracknoval.domux.data.QrReactivateRequest
 import com.dracknoval.domux.data.QrVisitorEntryRequest
 import com.dracknoval.domux.data.QrVisitorExitRequest
 import com.dracknoval.domux.data.RegisterVisitRequest
@@ -42,6 +45,9 @@ data class VisitsUiState(
     val insideAlert: List<Visit>? = null,
     // Códigos QR del residente (HU-027 y HU-033).
     val qrPasses: List<VisitQrPass> = emptyList(),
+    // Los QR que el residente guardó aparte (solo se piden cuando abre «Archivados»).
+    val qrArchived: List<VisitQrPass> = emptyList(),
+    val showQrArchived: Boolean = false,
     val activeQrPass: VisitQrPass? = null,
     // El QR que el guardia escaneó y lo que el servidor dijo de él.
     val scannedToken: String? = null,
@@ -304,9 +310,65 @@ class VisitsViewModel : DomuxViewModel() {
             onError = { if (!quiet) showError(it) }
         ) { api.getVisitQrPasses(auth()) } ?: return
         val passes = response.body()?.qrPasses.orEmpty()
+        val archived = if (_state.value.showQrArchived) {
+            attempt("No se pudieron cargar los QR archivados") { api.getVisitQrPasses(auth(), archived = true) }
+                ?.body()?.qrPasses.orEmpty()
+        } else {
+            _state.value.qrArchived
+        }
         _state.update { old ->
             // Si el QR que se está mostrando sigue en la lista, se muestra su versión nueva.
-            old.copy(qrPasses = passes, activeQrPass = passes.firstOrNull { it.id == old.activeQrPass?.id })
+            old.copy(
+                qrPasses = passes,
+                qrArchived = archived,
+                activeQrPass = (passes + archived).firstOrNull { it.id == old.activeQrPass?.id }
+            )
+        }
+    }
+
+    /** Abre o cierra la lista de QR archivados. */
+    fun showArchivedQr(show: Boolean) {
+        _state.update { it.copy(showQrArchived = show) }
+        viewModelScope.launch { loadQrPasses() }
+    }
+
+    /** Le pone (o quita, con texto vacío) el nombre a un QR. */
+    fun renameQrPass(pass: VisitQrPass, label: String) {
+        viewModelScope.launch {
+            val response = withBusy {
+                attempt("No se pudo guardar el nombre") {
+                    api.renameVisitQrPass(auth(), pass.id, QrLabelRequest(label.trim().ifEmpty { null }))
+                }
+            } ?: return@launch
+            response.body()?.qrPass?.let { renamed -> _state.update { it.copy(activeQrPass = renamed) } }
+            showSuccess("Nombre guardado.")
+            loadQrPasses()
+        }
+    }
+
+    /** Guarda aparte un QR que ya no sirve, o lo saca del archivo. */
+    fun archiveQrPass(pass: VisitQrPass, archived: Boolean) {
+        viewModelScope.launch {
+            withBusy {
+                attempt(if (archived) "No se pudo archivar el QR" else "No se pudo sacar el QR del archivo") {
+                    api.archiveVisitQrPass(auth(), pass.id, QrArchiveRequest(archived))
+                }
+            } ?: return@launch
+            _state.update { if (it.activeQrPass?.id == pass.id) it.copy(activeQrPass = null) else it }
+            showSuccess(if (archived) "QR archivado." else "QR fuera del archivo.")
+            loadQrPasses()
+        }
+    }
+
+    /** Vuelve a dejar vigente un QR revocado o vencido (el vencido empieza hoy con la misma duración). */
+    fun reactivateQrPass(pass: VisitQrPass) {
+        viewModelScope.launch {
+            val response = withBusy {
+                attempt("No se pudo reactivar el QR") { api.reactivateVisitQrPass(auth(), pass.id, QrReactivateRequest()) }
+            } ?: return@launch
+            response.body()?.qrPass?.let { reactivated -> _state.update { it.copy(activeQrPass = reactivated) } }
+            showSuccess("QR reactivado.")
+            loadQrPasses()
         }
     }
 

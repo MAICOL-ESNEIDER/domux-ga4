@@ -7606,13 +7606,23 @@ paths:
       tags:
       - Códigos QR
       summary: Listar mis códigos QR de acceso
-      description: '**Quién puede usarla:** Solo residentes.'
+      description: |-
+        **Quién puede usarla:** Solo residentes.
+
+        Por defecto salen los QR a la vista; con `archived=true`, los que se guardaron aparte.
       operationId: securityGetVisitQrPasses
       x-endpoint: security.get_visit_qr_passes
       x-roles:
       - RESIDENT
       security:
       - bearerAuth: []
+      parameters:
+      - name: archived
+        in: query
+        required: false
+        description: Ver los QR archivados en lugar de los de la lista normal
+        schema:
+          type: boolean
       responses:
         '200':
           description: Mis códigos QR
@@ -7656,6 +7666,10 @@ paths:
               - validUntil
               - maxPeople
               properties:
+                label:
+                  type: string
+                  description: Nombre para reconocer el QR (hasta 60 caracteres, opcional)
+                  maxLength: 60
                 validFrom:
                   type: string
                   description: Primer día de vigencia (hoy o después), AAAA-MM-DD
@@ -7752,6 +7766,184 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Mensaje'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/visits/qr-passes/{pass_id}/label:
+    put:
+      tags:
+      - Códigos QR
+      summary: Ponerle nombre a uno de mis códigos QR
+      description: |-
+        **Quién puede usarla:** Solo residentes.
+
+        Sirve para reconocerlo en la lista («Fiesta de Ana»). Con `label` en `null` se lo quita.
+      operationId: securityRenameVisitQrPass
+      x-endpoint: security.rename_visit_qr_pass
+      x-roles:
+      - RESIDENT
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: pass_id
+        in: path
+        required: true
+        description: Id del código QR
+        schema:
+          type: integer
+          minimum: 1
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                label:
+                  type: string
+                  description: El nombre (hasta 60 caracteres)
+                  maxLength: 60
+                  nullable: true
+      responses:
+        '200':
+          description: Nombre guardado
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - message
+                - qrPass
+                properties:
+                  message:
+                    type: string
+                    description: Mensaje para mostrarle a la persona, en español
+                  qrPass:
+                    $ref: '#/components/schemas/VisitQrPass'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/visits/qr-passes/{pass_id}/archive:
+    put:
+      tags:
+      - Códigos QR
+      summary: Archivar uno de mis códigos QR (o sacarlo del archivo)
+      description: |-
+        **Quién puede usarla:** Solo residentes.
+
+        Solo se pueden archivar los QR vencidos o revocados.
+      operationId: securityArchiveVisitQrPass
+      x-endpoint: security.archive_visit_qr_pass
+      x-roles:
+      - RESIDENT
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: pass_id
+        in: path
+        required: true
+        description: Id del código QR
+        schema:
+          type: integer
+          minimum: 1
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                archived:
+                  type: boolean
+                  description: true para archivar (por defecto), false para sacarlo del archivo
+      responses:
+        '200':
+          description: Listo
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - message
+                - qrPass
+                properties:
+                  message:
+                    type: string
+                    description: Mensaje para mostrarle a la persona, en español
+                  qrPass:
+                    $ref: '#/components/schemas/VisitQrPass'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /api/visits/qr-passes/{pass_id}/reactivate:
+    put:
+      tags:
+      - Códigos QR
+      summary: Reactivar un código QR revocado o vencido
+      description: |-
+        **Quién puede usarla:** Solo residentes.
+
+        Un QR revocado vuelve a servir. Uno vencido necesita fechas nuevas; si no se mandan, empieza hoy y dura lo mismo que antes. Se conservan las personas anotadas.
+      operationId: securityReactivateVisitQrPass
+      x-endpoint: security.reactivate_visit_qr_pass
+      x-roles:
+      - RESIDENT
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: pass_id
+        in: path
+        required: true
+        description: Id del código QR
+        schema:
+          type: integer
+          minimum: 1
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                validFrom:
+                  type: string
+                  description: Primer día de vigencia nueva (hoy o después), AAAA-MM-DD
+                  format: date
+                validUntil:
+                  type: string
+                  description: Último día de vigencia nueva, AAAA-MM-DD
+                  format: date
+      responses:
+        '200':
+          description: QR reactivado
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - message
+                - qrPass
+                properties:
+                  message:
+                    type: string
+                    description: Mensaje para mostrarle a la persona, en español
+                  qrPass:
+                    $ref: '#/components/schemas/VisitQrPass'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -10987,6 +11179,44 @@ components:
           type: integer
         residentId:
           type: integer
+        label:
+          type: string
+          nullable: true
+          description: Nombre que el residente le puso al QR
+        archived:
+          type: boolean
+          description: El residente lo guardó aparte
+        status:
+          type: string
+          description: Cómo está hoy
+          enum:
+          - vigente
+          - por_empezar
+          - vencido
+          - revocado
+        people:
+          type: array
+          description: Las personas del QR, cada una con su estado
+          items:
+            type: object
+            required:
+            - name
+            - status
+            properties:
+              name:
+                type: string
+              document:
+                type: string
+                nullable: true
+              status:
+                type: string
+                enum:
+                - pendiente
+                - dentro
+                - salio
+              visitId:
+                type: integer
+                nullable: true
         validFrom:
           type: string
           description: Día, AAAA-MM-DD

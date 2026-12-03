@@ -30,7 +30,6 @@ import com.dracknoval.domux.data.PackageItem
 import com.dracknoval.domux.data.Session
 import com.dracknoval.domux.data.Visit
 import com.journeyapps.barcodescanner.ScanContract
-import com.journeyapps.barcodescanner.ScanOptions
 
 /**
  * Paquetería y visitas (portería, administración y residentes). Esta pantalla solo arma las
@@ -113,11 +112,7 @@ fun RegistryScreen(
         }
     }
     val launchAnyScanner = {
-        anyScanner.launch(
-            ScanOptions()
-                .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                .setPrompt("Escanea el QR de la visita o el código de entrega del paquete")
-        )
+        anyScanner.launch(domuxScanOptions("Escanea el QR de la visita o el código de entrega del paquete"))
     }
     // «Escanear código» del inicio abre la cámara de una vez.
     var autoScanDone by rememberSaveable(initialTab) { mutableStateOf(false) }
@@ -203,11 +198,7 @@ fun RegistryScreen(
                         if (Session.isGuard) {
                             launchAnyScanner()
                         } else {
-                            packageScanner.launch(
-                                ScanOptions()
-                                    .setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                                    .setPrompt("Escanea el código de entrega del paquete")
-                            )
+                            packageScanner.launch(domuxScanOptions("Escanea el código de entrega del paquete"))
                         }
                     },
                     onTypePin = { packagesVm.openPinEntry() },
@@ -334,7 +325,11 @@ fun RegistryScreen(
                     onMessage = { visitsVm.showNotice(it) },
                     onCreate = { request, onSuccess -> visitsVm.createQrPass(request, onSuccess) },
                     onSelect = { visitsVm.selectQrPass(it) },
-                    onRevoke = { visitsVm.revokeQrPass(it) }
+                    onRevoke = { visitsVm.revokeQrPass(it) },
+                    onRename = { pass, label -> visitsVm.renameQrPass(pass, label) },
+                    onReactivate = { visitsVm.reactivateQrPass(it) },
+                    onArchive = { pass, archived -> visitsVm.archiveQrPass(pass, archived) },
+                    onShowArchived = { visitsVm.showArchivedQr(it) }
                 )
             }
         }

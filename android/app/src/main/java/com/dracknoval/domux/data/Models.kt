@@ -652,8 +652,29 @@ data class VisitQrPass(
     // Los nombres que el residente escribió al crear el QR (HU-033).
     val visitorNames: List<String>? = null,
     // El vehículo en el que llegan, si el residente lo anotó.
-    val vehicle: QrVehicle? = null
+    val vehicle: QrVehicle? = null,
+    // Nombre que el residente le puso al QR y si lo guardó aparte.
+    val label: String? = null,
+    val archived: Boolean = false,
+    // «vigente», «por_empezar», «vencido» o «revocado» (null en servidores viejos).
+    val status: String? = null,
+    // Las personas del QR con su estado: pendiente, dentro o salió.
+    val people: List<QrPerson>? = null
 )
+/** Una persona de un QR: su nombre, el documento que anotó el residente y si ya entró o salió. */
+data class QrPerson(
+    val name: String,
+    val document: String? = null,
+    val status: String = "pendiente",
+    val visitId: Int? = null
+)
+/** Texto corto del estado de un QR para mostrarlo en la lista y en la portería. */
+fun qrStatusText(status: String?, revoked: Boolean = false): String = when {
+    status == "revocado" || (status == null && revoked) -> "Revocado"
+    status == "vencido" -> "Vencido"
+    status == "por_empezar" -> "Todavía no empieza"
+    else -> "Vigente"
+}
 /** El vehículo del QR: «carro» o «moto», placa y, si se anotaron, marca y color. */
 data class QrVehicle(val type: String = "carro", val plate: String, val brand: String? = null, val color: String? = null) {
     fun describe(): String =
@@ -661,6 +682,8 @@ data class QrVehicle(val type: String = "carro", val plate: String, val brand: S
 }
 data class VisitQrPassListResponse(val qrPasses: List<VisitQrPass>?)
 data class CreateVisitQrPassRequest(
+    // Nombre para reconocer el QR (opcional).
+    val label: String? = null,
     val validFrom: String,
     val validUntil: String,
     val maxPeople: Int,
@@ -691,6 +714,10 @@ data class QrVisitorEntryRequest(
     val expectedStayMinutes: Int? = null
 )
 data class QrVisitorExitRequest(val visitId: Int, val returningToday: Boolean)
+data class QrLabelRequest(val label: String?)
+data class QrArchiveRequest(val archived: Boolean)
+// Sin fechas, un QR vencido se reactiva desde hoy con la misma duración.
+data class QrReactivateRequest(val validFrom: String? = null, val validUntil: String? = null)
 
 data class NotificationItem(
     val id: Int,
