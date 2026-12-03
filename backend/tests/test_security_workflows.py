@@ -391,14 +391,15 @@ class SecurityWorkflowTests(unittest.TestCase):
         )
         self.assertEqual(forbidden.status_code, 403)
 
-    def test_admin_cannot_create_a_resident_owned_qr_pass(self):
+    def test_admin_cannot_create_a_qr_pass_without_choosing_a_resident(self):
+        # La administración solo crea un QR en nombre de un residente (atención asistida): sin elegirlo no hay QR.
         today = colombia_today().isoformat()
         response = self.client.post(
             "/api/visits/qr-passes",
             headers=self.auth(self.admin),
             json={"validFrom": today, "validUntil": today, "maxPeople": 1},
         )
-        self.assertEqual(response.status_code, 403)
+        self.assertEqual(response.status_code, 400)
         self.assertEqual(VisitQrPass.query.count(), 0)
 
     def test_push_tokens_are_scoped_to_authenticated_user(self):

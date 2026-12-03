@@ -565,6 +565,73 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /api/admin/reports/overview:
+    get:
+      tags:
+      - Administración
+      summary: Números de los informes de la administración
+      description: |-
+        **Quién puede usarla:** Solo administración.
+
+        Cuenta, sin cambiar nada, los paquetes, las visitas, los vehículos y las reservas según su estado. Es lo que muestra la página «Informes» de la web.
+      operationId: adminReportsOverview
+      x-endpoint: admin.get_reports_overview
+      x-roles:
+      - ADMIN
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Los contadores
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - packages
+                - visits
+                - vehicles
+                - reservations
+                properties:
+                  packages:
+                    type: object
+                    required: [waiting, delivered, orangeHours, redHours, overOrange, overRed, total]
+                    properties:
+                      waiting: {type: integer, description: Paquetes en portería sin reclamar}
+                      delivered: {type: integer}
+                      orangeHours: {type: integer, description: Horas para el primer aviso}
+                      redHours: {type: integer, description: Horas para el aviso urgente}
+                      overOrange: {type: integer}
+                      overRed: {type: integer}
+                      total: {type: integer}
+                  visits:
+                    type: object
+                    required: [inside, enteredToday, pendingApproval, total]
+                    properties:
+                      inside: {type: integer, description: Visitas adentro ahora}
+                      enteredToday: {type: integer}
+                      pendingApproval: {type: integer}
+                      total: {type: integer}
+                  vehicles:
+                    type: object
+                    required: [visitorsInside, visitorsOverdue, residentsInside, residentsTotal]
+                    properties:
+                      visitorsInside: {type: integer}
+                      visitorsOverdue: {type: integer}
+                      residentsInside: {type: integer}
+                      residentsTotal: {type: integer}
+                  reservations:
+                    type: object
+                    required: [toApprove, upcomingApproved, today, total]
+                    properties:
+                      toApprove: {type: integer}
+                      upcomingApproved: {type: integer}
+                      today: {type: integer}
+                      total: {type: integer}
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/admin/export/legal-report:
     get:
       tags:
@@ -7946,12 +8013,13 @@ paths:
       - Códigos QR
       summary: Crear un código QR de acceso para mis visitantes
       description: |-
-        **Quién puede usarla:** Solo residentes.
+        **Quién puede usarla:** Solo administración, residentes.
 
-        Dura como máximo 30 días y no puede empezar antes de hoy. Los nombres son opcionales y no pueden ser más que `maxPeople`.
+        Dura como máximo 30 días y no puede empezar antes de hoy. Los nombres son opcionales y no pueden ser más que `maxPeople`. La administración lo puede crear en nombre de un residente (atención asistida) con `residentId`: el residente recibe un aviso, queda constancia en el registro y la respuesta no trae el código (`token`), que solo ve el residente en sus QR.
       operationId: securityCreateVisitQrPass
       x-endpoint: security.create_visit_qr_pass
       x-roles:
+      - ADMIN
       - RESIDENT
       security:
       - bearerAuth: []
@@ -7966,6 +8034,9 @@ paths:
               - validUntil
               - maxPeople
               properties:
+                residentId:
+                  type: integer
+                  description: Solo administración. El residente a nombre de quien se crea el QR
                 label:
                   type: string
                   description: Nombre para reconocer el QR (hasta 60 caracteres, opcional)
@@ -11485,6 +11556,9 @@ components:
           type: integer
         residentId:
           type: integer
+        createdByAdministration:
+          type: boolean
+          description: La administración lo creó en nombre del residente
         label:
           type: string
           nullable: true

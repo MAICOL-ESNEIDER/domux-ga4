@@ -756,6 +756,11 @@ class ContractContentTests(unittest.TestCase):
             "visitorNames": ["Pedro Invitado"],
         })["qrPass"]
         self.call(resident, "GET", "/api/visits/qr-passes")
+        self.call(self.admin, "GET", "/api/admin/reports/overview")
+        self.call(self.admin, "POST", "/api/visits/qr-passes", expect=201, json={
+            "residentId": resident.id, "validFrom": today.isoformat(),
+            "validUntil": (today + timedelta(days=1)).isoformat(), "maxPeople": 1, "label": "Hecho por la administración",
+        })
         inspected = self.data(self.guard, "GET", f"/api/visits/qr/{qr['token']}")
         self.assertTrue(inspected["canRegister"])
         arrived = self.data(self.guard, "POST", f"/api/visits/qr/{qr['token']}/entry", expect=201, json={

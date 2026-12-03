@@ -8,7 +8,7 @@ import env_setup  # noqa: F401  (va antes de importar la app)
 from app import create_app
 from auth import generate_token
 from extensions import db
-from models import Notification, User, VisitQrPass
+from models import AuditLog, Notification, User, VisitQrPass
 from structure_fixtures import apartment_for
 from time_utils import colombia_today
 from werkzeug.security import generate_password_hash
@@ -26,10 +26,11 @@ class QrPassTests(unittest.TestCase):
         self.context.push()
         db.drop_all()
         db.create_all()
+        self.admin = self.user("Admin", "admin", "ADMIN")
         self.guard = self.user("Guardia", "guard", "GUARD")
         self.resident = self.user("Residente", "resident", "RESIDENT", apartment_for("Torre 1 · Apto 101"))
         self.neighbor = self.user("Vecino", "neighbor", "RESIDENT", apartment_for("Torre 2 · Apto 202"))
-        db.session.add_all([self.guard, self.resident, self.neighbor])
+        db.session.add_all([self.admin, self.guard, self.resident, self.neighbor])
         db.session.commit()
         self.client = self.app.test_client()
         self.today = colombia_today()
@@ -201,3 +202,63 @@ class QrPassTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class QrByAdministrationTests(QrPassTests):
+    """La administración crea un QR en nombre de un residente (atención asistida)."""
+
+    def body(self, **fields):
+        base = {
+            "residentId": self.resident.id, "validFrom": self.today.isoformat(),
+            "validUntil": (self.today + timedelta(days=1)).isoformat(), "maxPeople": 2,
+            "visitors": [{"name": "Pedro Gómez", "document": "12345678"}],
+        }
+        base.update(fields)
+        return base
+
+    def test_admin_creates_the_qr_for_the_resident_who_is_warned(self):
+        response = self.client.post("/api/visits/qr-passes", json=self.body(), headers=self.auth(self.admin))
+        self.assertEqual(response.status_code, 201, response.get_json())
+        qr = response.get_json()["qrPass"]
+        self.assertEqual(qr["residentId"], self.resident.id)
+        self.assertTrue(qr["createdByAdministration"])
+        self.assertNotIn("token", qr)  # el código solo lo ve el residente
+        saved = VisitQrPass.query.one()
+        self.assertEqual(saved.created_by_admin_id, self.admin.id)
+        self.assertEqual(
+            Notification.query.filter_by(
+                user_id=self.resident.id, title="La administración creó un QR de visitas por ti"
+            ).count(),
+            1,
+        )
+        self.assertEqual(
+            AuditLog.query.filter_by(
+                entity_type="VISIT_QR_PASS", entity_id=saved.id, action="created_by_administration"
+            ).count(),
+            1,
+        )
+        # El residente lo ve en su lista, con el código, y marcado como hecho por la administración.
+        listed = self.client.get("/api/visits/qr-passes", headers=self.auth(self.resident)).get_json()["qrPasses"]
+        self.assertEqual(len(listed), 1)
+        self.assertTrue(listed[0]["token"])
+        self.assertTrue(listed[0]["createdByAdministration"])
+
+    def test_admin_needs_a_valid_active_resident(self):
+        for resident_id in (None, 999999, self.guard.id, True):
+            response = self.client.post(
+                "/api/visits/qr-passes", json=self.body(residentId=resident_id), headers=self.auth(self.admin)
+            )
+            self.assertEqual(response.status_code, 400, resident_id)
+        self.assertEqual(VisitQrPass.query.count(), 0)
+
+    def test_the_rules_of_the_qr_still_apply_to_the_admin(self):
+        response = self.client.post(
+            "/api/visits/qr-passes", json=self.body(maxPeople=999), headers=self.auth(self.admin)
+        )
+        self.assertEqual(response.status_code, 400)
+
+    def test_the_resident_own_qr_is_not_marked_and_guards_cannot_create(self):
+        own = self.create()
+        self.assertFalse(own["createdByAdministration"])
+        denied = self.client.post("/api/visits/qr-passes", json=self.body(), headers=self.auth(self.guard))
+        self.assertEqual(denied.status_code, 403)

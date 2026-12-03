@@ -20,6 +20,7 @@ from models import (
 from routes.common import bool_arg, int_arg, json_body, page_args, paginated
 from services import package_service, package_view, visit_service, visit_view
 from services.alert_service import run_alerts
+from services.audit_service import add_audit_log
 from services.list_view import parse_view
 from services.notification_service import notify_user
 from services.unit_rules import current_rules
@@ -890,13 +891,24 @@ def register_visit_exit(visit_id):
 
 @bp.post("/visits/qr-passes")
 @token_required
-@role_required("RESIDENT")
+@role_required("RESIDENT", "ADMIN")
 def create_visit_qr_pass():
-    if g.current_user.role != "RESIDENT":
-        return error_response(403, "Solo un residente puede crear códigos QR.")
+    """Crea un QR de visitas. La administración lo puede crear a nombre de un residente (atención asistida)."""
     data, failure = json_body()
     if failure:
         return failure
+    by_admin = g.current_user.role == "ADMIN"
+    if by_admin:
+        resident_id = data.get("residentId")
+        owner = (
+            User.query.filter_by(id=resident_id, role="RESIDENT", is_active=True).first()
+            if isinstance(resident_id, int) and not isinstance(resident_id, bool)
+            else None
+        )
+        if owner is None:
+            return error_response(400, "Selecciona un residente válido")
+    else:
+        owner = g.current_user
     try:
         valid_from = date.fromisoformat(data.get("validFrom", ""))
         valid_until = date.fromisoformat(data.get("validUntil", ""))
@@ -927,7 +939,8 @@ def create_visit_qr_pass():
         else [{"name": name, "document": None} for name in visit_service.clean_visitor_names(data.get("visitorNames"), max_people)]
     )
     qr_pass = VisitQrPass(
-        resident_id=g.current_user.id,
+        resident_id=owner.id,
+        created_by_admin_id=g.current_user.id if by_admin else None,
         token=secrets.token_urlsafe(32),
         valid_from=valid_from.isoformat(),
         valid_until=valid_until.isoformat(),
@@ -940,9 +953,20 @@ def create_visit_qr_pass():
         qr_pass.vehicle_type, qr_pass.vehicle_plate = vehicle["type"], vehicle["plate"]
         qr_pass.vehicle_brand, qr_pass.vehicle_color = vehicle["brand"], vehicle["color"]
     db.session.add(qr_pass)
+    db.session.flush()
+    if by_admin:
+        add_audit_log("VISIT_QR_PASS", qr_pass.id, "created_by_administration", {"residentId": owner.id})
+        notify_user(
+            owner.id,
+            "La administración creó un QR de visitas por ti",
+            f"Del {qr_pass.valid_from} al {qr_pass.valid_until}, para {qr_pass.max_people} "
+            f"{'persona' if qr_pass.max_people == 1 else 'personas'}. Lo encuentras en tus códigos QR.",
+            "visit",
+        )
     db.session.commit()
-    result = qr_pass.to_dict(include_token=True)
-    result["qrData"] = f"DOMUX:{qr_pass.token}"
+    result = qr_pass.to_dict(include_token=not by_admin)
+    if not by_admin:
+        result["qrData"] = f"DOMUX:{qr_pass.token}"
     return jsonify({"qrPass": result}), 201
 
 
