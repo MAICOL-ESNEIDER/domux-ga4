@@ -197,6 +197,13 @@ fun PackageListSection(
     }
 }
 
+/**
+ * El botón «Generar código» es solo del residente dueño del paquete y solo mientras el paquete
+ * espera en portería. El administrador y el guardia nunca lo ven (el servidor también lo rechaza).
+ */
+fun canGeneratePickupCode(isResident: Boolean, status: String?, isDeleted: Boolean): Boolean =
+    isResident && status == "pendiente" && !isDeleted
+
 @Composable
 private fun PackageCard(
     item: PackageItem,
@@ -307,8 +314,9 @@ private fun PackageCard(
                     }
                     TextButton(onClick = onMoveToTrash, enabled = !busy) { Text("Archivar") }
                 }
-            } else if (item.status == "pendiente" && !item.isDeleted) {
-                // El residente genera el código para que otra persona recoja su paquete (HU-048).
+            } else if (canGeneratePickupCode(Session.isResident, item.status, item.isDeleted)) {
+                // Solo el residente (dueño del paquete) genera el código para que otra persona lo recoja
+                // (HU-048): el administrador y el guardia no lo ven ni lo pueden pedir.
                 Text(
                     if (item.hasPickupCode) {
                         "Si generas un código nuevo, el anterior deja de servir."

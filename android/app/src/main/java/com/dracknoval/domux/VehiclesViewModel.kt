@@ -3,12 +3,12 @@ package com.dracknoval.domux
 import androidx.lifecycle.viewModelScope
 import com.dracknoval.domux.data.ParkingSpotData
 import com.dracknoval.domux.data.RegisterVehicleEntryRequest
-import com.dracknoval.domux.data.KnownVisitorPlate
+import com.dracknoval.domux.data.PlateLookup
+import com.dracknoval.domux.data.RegisterArrivalRequest
 import com.dracknoval.domux.data.ResidentVehicleCounts
 import com.dracknoval.domux.data.ResidentVehicleItem
 import com.dracknoval.domux.data.RetrofitClient
 import com.dracknoval.domux.data.VehicleMovementRequest
-import com.dracknoval.domux.data.Visit
 import com.dracknoval.domux.data.VisitorBoardResponse
 import com.dracknoval.domux.data.VisitorVehicleEntryData
 import com.dracknoval.domux.data.detalleDeError
@@ -34,16 +34,13 @@ data class VehiclesUiState(
     // Parqueaderos de visitantes libres y ocupados (HU-037).
     val board: VisitorBoardResponse? = null,
     val boardLoading: Boolean = false,
-    // Visitas autorizadas que todavía no han salido: el vehículo se registra a nombre de una (RN-010).
-    val candidates: List<Visit> = emptyList(),
-    val candidatesLoading: Boolean = false,
     // Vehículos de residentes encontrados por placa (HU-040).
     val residentVehicles: List<ResidentVehicleItem> = emptyList(),
     val residentSearched: Boolean = false,
     // Cuántos vehículos de residentes hay adentro y afuera (null mientras no se han pedido).
     val residentCounts: ResidentVehicleCounts? = null,
-    // Lo que se sabe de la placa que se está escribiendo en «Registrar entrada» (null si es nueva).
-    val knownPlate: KnownVisitorPlate? = null,
+    // Qué es la placa que se está escribiendo en «Registrar entrada»: de un residente, de visitantes o nueva.
+    val plateLookup: PlateLookup? = null,
     val residentLoading: Boolean = false,
     // Historial de entradas de vehículos visitantes (HU-041).
     val entries: List<VisitorVehicleEntryData> = emptyList(),
@@ -73,7 +70,7 @@ class VehiclesViewModel : DomuxViewModel() {
 
     // Cada carga lleva un número: una respuesta vieja que llega tarde se descarta.
     private var entriesTicket = 0
-    private var candidatesTicket = 0
+    private var lookupTicket = 0
 
     init {
         refreshBoard()
@@ -114,32 +111,6 @@ class VehiclesViewModel : DomuxViewModel() {
         _state.update { it.copy(boardLoading = false, board = response?.body() ?: it.board) }
     }
 
-    // --- Visitas a las que se les puede registrar un vehículo ---------------------
-
-    fun loadCandidates(search: String) {
-        viewModelScope.launch {
-            val ticket = ++candidatesTicket
-            _state.update { it.copy(candidatesLoading = true) }
-            val response = attempt("No se pudieron cargar las visitas autorizadas") {
-                api.getVisits(
-                    auth(),
-                    search = search.trim().ifEmpty { null },
-                    status = "aprobada",
-                    pageSize = 100
-                )
-            }
-            if (ticket != candidatesTicket) return@launch
-            // Una visita que ya registró su salida no puede traer vehículo (el servidor lo rechaza).
-            val visits = response?.body()?.visits.orEmpty().filter { it.exitedAt == null }
-            _state.update {
-                it.copy(
-                    candidatesLoading = false,
-                    candidates = if (response == null) it.candidates else visits
-                )
-            }
-        }
-    }
-
     // --- Entrada y salida de vehículos visitantes (HU-035, HU-036, HU-038 y HU-039) ---
 
     /**
@@ -157,6 +128,7 @@ class VehiclesViewModel : DomuxViewModel() {
             if (response.isSuccessful) {
                 _state.update { it.copy(spotConflict = null, entryRegistrations = it.entryRegistrations + 1) }
                 showSuccess(response.body()?.message ?: "Entrada registrada.")
+                lookupPlate(request.plate)
                 loadBoard()
                 loadEntries(1)
                 return@launch
@@ -203,6 +175,8 @@ class VehiclesViewModel : DomuxViewModel() {
                 }
             } ?: return@launch
             showSuccess(response.body()?.message ?: "Salida registrada.")
+            // Si la placa está en «Registrar entrada», lo que muestra ya cambió.
+            if (_state.value.plateLookup?.plate == entry.plate) lookupPlate(entry.plate)
             loadBoard()
             loadEntries(1)
         }
@@ -290,15 +264,34 @@ class VehiclesViewModel : DomuxViewModel() {
         }
     }
 
-    /** Mira si la placa ya había entrado antes, para llenar el tipo de vehículo y avisar a quién visitó. */
-    fun lookupKnownPlate(plate: String) {
-        if (plate.length < 5) {
-            _state.update { it.copy(knownPlate = null) }
+    /**
+     * Busca la placa que se está escribiendo en «Registrar entrada» y dice qué es: de un residente (con los
+     * residentes del apartamento), de un visitante que está adentro o esperando, o nueva. Con menos
+     * caracteres que una placa no consulta nada.
+     */
+    fun lookupPlate(plate: String) {
+        val ticket = ++lookupTicket
+        if (plate.length < PLATE_LENGTH) {
+            _state.update { it.copy(plateLookup = null) }
             return
         }
         viewModelScope.launch {
-            val response = attempt("No se pudo consultar la placa") { api.getKnownVisitorPlate(auth(), plate) } ?: return@launch
-            _state.update { it.copy(knownPlate = response.body()?.known) }
+            val response = attempt("No se pudo consultar la placa") { api.lookupPlate(auth(), plate) } ?: return@launch
+            // Una respuesta vieja que llega tarde (la placa ya cambió) se descarta.
+            if (ticket != lookupTicket) return@launch
+            _state.update { it.copy(plateLookup = response.body()) }
+        }
+    }
+
+    /** Registra de una vez a las personas que llegan en el mismo vehículo; [onSuccess] limpia el formulario. */
+    fun registerArrival(request: RegisterArrivalRequest, onSuccess: () -> Unit) {
+        viewModelScope.launch {
+            val response = withBusy {
+                attempt("No se pudo registrar a los visitantes") { api.registerVehicleArrival(auth(), request) }
+            } ?: return@launch
+            showSuccess(response.body()?.message ?: "Visitantes registrados.")
+            onSuccess()
+            lookupPlate(request.plate)
         }
     }
 
@@ -310,11 +303,11 @@ class VehiclesViewModel : DomuxViewModel() {
         }
     }
 
-    fun registerResidentMovement(vehicle: ResidentVehicleItem, type: String) {
+    fun registerResidentMovement(vehicle: ResidentVehicleItem, type: String, driverId: Int? = null) {
         viewModelScope.launch {
             val response = withBusy {
                 attempt("No se pudo registrar el movimiento") {
-                    api.registerResidentMovement(auth(), vehicle.plate, VehicleMovementRequest(type))
+                    api.registerResidentMovement(auth(), vehicle.plate, VehicleMovementRequest(type, driverId))
                 }
             } ?: return@launch
             val body = response.body()
@@ -327,6 +320,8 @@ class VehiclesViewModel : DomuxViewModel() {
                     old.copy(residentVehicles = old.residentVehicles.map { if (it.id == updated.id) updated else it })
                 }
             }
+            // Si el movimiento se hizo desde «Registrar entrada», la placa muestra ya su estado nuevo.
+            if (_state.value.plateLookup?.plate == vehicle.plate) lookupPlate(vehicle.plate)
             refreshResidentCounts()
         }
     }
@@ -334,5 +329,8 @@ class VehiclesViewModel : DomuxViewModel() {
     companion object {
         /** Mínimo de caracteres para buscar una placa (igual que en el servidor). */
         const val MIN_PLATE_SEARCH = 2
+
+        /** Largo de una placa colombiana completa (ABC123 o ABC12D): con menos no se busca en «Registrar entrada». */
+        const val PLATE_LENGTH = 6
     }
 }

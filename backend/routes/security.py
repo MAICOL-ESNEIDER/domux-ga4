@@ -18,7 +18,7 @@ from models import (
     VisitQrPass,
 )
 from routes.common import bool_arg, int_arg, json_body, page_args, paginated
-from services import package_service, package_view, visit_service, visit_view
+from services import package_service, package_view, vehicle_service, visit_service, visit_view
 from services.alert_service import run_alerts
 from services.audit_service import add_audit_log
 from services.list_view import parse_view
@@ -528,64 +528,63 @@ def get_visit(visit_id):
     return jsonify({"visit": visit_view.detail_dict(visit) if view else visit.to_dict()})
 
 
-@bp.post("/visits")
-@token_required
-@role_required("GUARD")
-def register_visit():
-    data, failure = json_body()
-    if failure:
-        return failure
+def _build_visit(data, vehicle=None):
+    """Arma la visita que describe ``data`` y la deja agregada a la sesión, sin guardar ni avisar.
+
+    Devuelve ``(visita, destino, None)`` o ``(None, None, respuesta de error)``. ``vehicle`` trae los
+    datos del vehículo con el que llegó (placa, tipo, parqueadero) cuando se registra desde «Vehículos».
+    """
     validation_error = require_non_empty_fields(
         data,
         (("visitorName", "nombre del visitante"),),
     )
     if validation_error:
-        return error_response(400, validation_error)
+        return None, None, error_response(400, validation_error)
     destination = data.get("destination", "residente")
     if destination not in VISIT_DESTINATIONS:
-        return error_response(400, "El destino debe ser residente, administración o unidad.")
+        return None, None, error_response(400, "El destino debe ser residente, administración o unidad.")
     if destination == "residente":
         resident_id = data.get("residentId")
         if not isinstance(resident_id, int) or isinstance(resident_id, bool):
-            return error_response(400, "Selecciona un residente válido")
+            return None, None, error_response(400, "Selecciona un residente válido")
         resident = User.query.filter_by(id=resident_id, role="RESIDENT").first()
     else:
         # A la administración o a la unidad: la visita va a nombre de la cuenta de administración
         # (la misma que usan las visitas esperadas) y la decide cualquier administrador.
         resident = User.query.filter_by(role="ADMIN", is_active=True).order_by(User.id).first()
         if resident is None:
-            return error_response(400, "No hay una cuenta de administración activa para recibir esta visita.")
+            return None, None, error_response(400, "No hay una cuenta de administración activa para recibir esta visita.")
     visit_type = data.get("type")
     if resident is None or visit_type not in VISIT_TYPES:
-        return error_response(400, "Datos incompletos para registrar el ingreso")
+        return None, None, error_response(400, "Datos incompletos para registrar el ingreso")
 
     # El guardia siempre pide el documento; si la persona no lo quiere dar, queda anotado así.
     document = data.get("visitorDocument")
     if document is not None and not isinstance(document, str):
-        return error_response(400, "El documento del visitante debe ser texto")
+        return None, None, error_response(400, "El documento del visitante debe ser texto")
     document = (document or "").strip()
     refused = data.get("documentRefused", False)
     if not isinstance(refused, bool):
-        return error_response(400, "«No quiso darlo» debe ser verdadero o falso.")
+        return None, None, error_response(400, "«No quiso darlo» debe ser verdadero o falso.")
     if document and refused:
-        return error_response(400, "Si anotas el documento, no marques «No quiso darlo».")
+        return None, None, error_response(400, "Si anotas el documento, no marques «No quiso darlo».")
     if not document and not refused:
-        return error_response(400, DOCUMENT_MISSING_MESSAGE)
+        return None, None, error_response(400, DOCUMENT_MISSING_MESSAGE)
     if len(document) > 40:
-        return error_response(400, "El documento del visitante puede tener máximo 40 caracteres.")
+        return None, None, error_response(400, "El documento del visitante puede tener máximo 40 caracteres.")
     consent = data.get("mediaConsent", False)
     if not isinstance(consent, bool):
-        return error_response(400, "El consentimiento debe ser verdadero o falso.")
+        return None, None, error_response(400, "El consentimiento debe ser verdadero o falso.")
     if (document or data.get("mediaUrl")) and not consent:
-        return error_response(400, "Se necesita consentimiento para guardar documento o foto.")
+        return None, None, error_response(400, "Se necesita consentimiento para guardar documento o foto.")
     if data.get("mediaUrl"):
         if error := validate_media_fields(data):
-            return error_response(400, error)
+            return None, None, error_response(400, error)
     if data.get("mediaType") and data["mediaType"] != "image":
-        return error_response(400, "La foto del visitante debe ser una imagen.")
+        return None, None, error_response(400, "La foto del visitante debe ser una imagen.")
     description = data.get("description")
     if description is not None and not isinstance(description, str):
-        return error_response(400, "Los detalles del pedido deben ser texto.")
+        return None, None, error_response(400, "Los detalles del pedido deben ser texto.")
     stay = visit_service.expected_stay(data.get("expectedStayMinutes"))
     visit = Visit(
         resident_id=resident.id,
@@ -600,6 +599,7 @@ def register_visit():
         type=visit_type,
         description=description.strip()[:250] if description else None,
         for_unit=destination == "unidad",
+        **(vehicle or {}),
     )
     db.session.add(visit)
     visit.events.append(VisitEvent(
@@ -607,9 +607,14 @@ def register_visit():
         method="app",
         actor_id=g.current_user.id,
     ))
+    return visit, destination, None
+
+
+def _notify_new_visit(visit, destination):
+    resident_id = visit.resident_id
     if destination == "residente":
         notify_user(
-            resident.id,
+            resident_id,
             "Visitante esperando autorización",
             f"{visit.visitor_name} está en portería para ingresar. "
             "Si se quedará varios días, puedes crear un QR de acceso.",
@@ -624,8 +629,74 @@ def register_visit():
                 f"{visit.visitor_name} está en portería y va a {where}. Autorízalo o recházalo desde Visitas.",
                 "visit",
             )
+
+
+@bp.post("/visits")
+@token_required
+@role_required("GUARD")
+def register_visit():
+    data, failure = json_body()
+    if failure:
+        return failure
+    visit, destination, failure = _build_visit(data)
+    if failure:
+        return failure
+    _notify_new_visit(visit, destination)
     db.session.commit()
     return jsonify({"message": "Ingreso registrado", "visit": visit.to_dict()}), 201
+
+
+@bp.post("/vehicle-arrivals")
+@token_required
+@role_required("GUARD")
+def register_vehicle_arrival():
+    """Registra de una vez a las personas que llegan en el mismo vehículo, para un residente.
+
+    Cada persona queda como una visita del residente (pendiente de su autorización, como siempre) y todas
+    comparten la placa, el tipo de vehículo y el parqueadero que eligió el guardia. Si una persona no es
+    válida no se guarda ninguna. El vehículo entra cuando se autoriza una de las visitas (RN-010).
+    """
+    data, failure = json_body()
+    if failure:
+        return failure
+    people = data.get("people")
+    if not isinstance(people, list) or not people:
+        return error_response(400, "Agrega al menos una persona.")
+    if len(people) > vehicle_service.MAX_PEOPLE_PER_VEHICLE:
+        return error_response(
+            400, f"Se pueden registrar hasta {vehicle_service.MAX_PEOPLE_PER_VEHICLE} personas en el mismo vehículo."
+        )
+    if any(not isinstance(person, dict) for person in people):
+        return error_response(400, "Los datos de cada persona deben ser un objeto.")
+    vehicle = vehicle_service.arrival_vehicle(data)
+    created = []
+    for number, person in enumerate(people, start=1):
+        person_data = {
+            "type": "visitante",
+            **person,
+            "destination": "residente",
+            "residentId": data.get("residentId"),
+        }
+        visit, destination, failure = _build_visit(person_data, vehicle)
+        if failure:
+            db.session.rollback()
+            message = failure[0].get_json().get("error") or failure[0].get_json().get("message")
+            return error_response(400, f"Persona {number}: {message}")
+        created.append(visit)
+    resident_id = created[0].resident_id
+    names = ", ".join(visit.visitor_name for visit in created)
+    notify_user(
+        resident_id,
+        "Visitantes esperando autorización",
+        f"Llegaron en vehículo con placa {vehicle['vehicle_plate']}: {names}. Autorízalos o recházalos desde Visitas.",
+        "visit",
+    )
+    db.session.commit()
+    count = len(created)
+    return jsonify({
+        "message": "Visitante registrado." if count == 1 else f"{count} visitantes registrados.",
+        "visits": [visit.to_dict() for visit in created],
+    }), 201
 
 
 def _notify_guards(title, message, kind):

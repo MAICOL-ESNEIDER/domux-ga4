@@ -807,6 +807,22 @@ class ContractContentTests(unittest.TestCase):
         self.call(guard, "GET", "/api/resident-vehicles", query={"search": "KLM"})
         self.call(guard, "GET", "/api/resident-vehicles/summary")
         self.call(guard, "GET", "/api/vehicle-entries/known", query={"plate": "KLM456"})
+        # Registrar entrada por placa: de un residente, de un visitante adentro y una placa nueva.
+        self.assertEqual(self.data(guard, "GET", "/api/vehicle-entries/lookup", query={"plate": "KLM456"})["kind"], "residente")
+        self.assertEqual(self.data(guard, "GET", "/api/vehicle-entries/lookup", query={"plate": "QWE123"})["kind"], "visitante_adentro")
+        self.assertEqual(self.data(guard, "GET", "/api/vehicle-entries/lookup", query={"plate": "KL"})["kind"], "incompleta")
+        arrival = self.data(guard, "POST", "/api/vehicle-arrivals", expect=201, json={
+            "plate": "NEW123", "vehicleType": "carro", "residentId": self.resident.id, "withoutSpot": True,
+            "people": [
+                {"visitorName": "Laura Pérez", "visitorDocument": "52123456", "mediaConsent": True},
+                {"visitorName": "Mateo Pérez", "documentRefused": True},
+            ],
+        })
+        self.assertEqual(len(arrival["visits"]), 2)
+        waiting = self.data(guard, "GET", "/api/vehicle-entries/lookup", query={"plate": "NEW123"})
+        self.assertEqual(waiting["kind"], "visitante_esperando")
+        self.assertEqual(len(waiting["visitors"]), 2)
+        self.assertEqual(self.data(guard, "GET", "/api/vehicle-entries/lookup", query={"plate": "ZZZ999"})["kind"], "nueva")
         # El buscador general (HU-089): con todo cargado, cada grupo tiene que cumplir el contrato.
         found = self.data(admin, "GET", "/api/search", query={"q": "Rosa"})
         self.assertTrue({group["type"] for group in found["groups"]} >= {"personas", "pqrs", "paquetes", "visitas"})
@@ -817,7 +833,10 @@ class ContractContentTests(unittest.TestCase):
         self.assertTrue(self.data(guard, "GET", "/api/search", query={"q": "R"})["tooShort"])
         self.call(guard, "GET", "/api/search", query={"q": "Rosa", "in": "pqrs"}, expect=403)
         self.call(admin, "GET", "/api/search", query={"q": "Rosa", "in": "otra-cosa"}, expect=400)
-        self.call(guard, "POST", "/api/resident-vehicles/KLM456/movements", expect=201, json={"type": "entrada"})
+        driver = self.data(guard, "GET", "/api/vehicle-entries/lookup", query={"plate": "KLM456"})["drivers"]
+        self.call(guard, "POST", "/api/resident-vehicles/KLM456/movements", expect=201, json={
+            "type": "entrada", **({"driverId": driver[0]["id"]} if driver else {}),
+        })
         self.call(guard, "PUT", f"/api/vehicle-entries/{entry['id']}/exit")
         self.call(guard, "POST", f"/api/visits/{self.inside_visit['id']}/exit", json={"returningToday": False})
 

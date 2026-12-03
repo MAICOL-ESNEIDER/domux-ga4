@@ -620,7 +620,9 @@ data class Visit(
     val expectedDate: String? = null,
     val expectedTime: String? = null,
     // A quién viene: «residente», «administracion» o «unidad» (null en servidores viejos = residente).
-    val destination: String? = null
+    val destination: String? = null,
+    // Teléfono del residente para que el guardia lo llame; solo viene en las visitas pendientes de un apartamento.
+    val residentPhone: String? = null
 )
 /** Lo que la administración envía para anunciar a un técnico o contratista. */
 data class ExpectedVisitRequest(

@@ -166,6 +166,38 @@ class VisitDestinationTests(unittest.TestCase):
         self.assertEqual(entry.status_code, 200)
         self.assertEqual(VisitQrPass.query.count(), 1)
 
+    def test_the_visit_carries_the_resident_phone_so_the_guard_can_call(self):
+        self.resident.phone = "3001234567"
+        db.session.commit()
+        visit = self.register(residentId=self.resident.id).get_json()["visit"]
+        self.assertEqual(visit["approvalStatus"], "pendiente")
+        self.assertEqual(visit["residentPhone"], "3001234567")
+        listed = self.client.get("/api/visits", headers=self.auth(self.guard)).get_json()["visits"]
+        self.assertEqual(listed[0]["residentPhone"], "3001234567")
+
+    def test_the_phone_is_null_when_the_resident_has_none(self):
+        self.resident.phone = ""
+        db.session.commit()
+        visit = self.register(residentId=self.resident.id).get_json()["visit"]
+        self.assertIsNone(visit["residentPhone"])
+
+    def test_the_phone_is_only_sent_while_the_authorization_is_pending(self):
+        self.resident.phone = "3001234567"
+        db.session.commit()
+        visit_id = self.register(residentId=self.resident.id).get_json()["visit"]["id"]
+        done = self.client.put(
+            f"/api/visits/{visit_id}/authorize-call", json={"decision": "aprobada"}, headers=self.auth(self.guard)
+        )
+        self.assertEqual(done.status_code, 200)
+        self.assertIsNone(done.get_json()["visit"]["residentPhone"])
+
+    def test_visits_to_the_administration_or_the_unit_have_no_phone_to_call(self):
+        self.admin.phone = "3009998888"
+        db.session.commit()
+        for destination in ("administracion", "unidad"):
+            visit = self.register(destination=destination, type="contratista", description="Revisión").get_json()["visit"]
+            self.assertIsNone(visit["residentPhone"], destination)
+
     def test_the_list_says_where_each_visit_goes(self):
         self.register(destination="administracion")
         self.register(residentId=self.resident.id)

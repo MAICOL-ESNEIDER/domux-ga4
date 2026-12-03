@@ -111,7 +111,11 @@ data class ResidentVehicleItem(
 data class ResidentVehiclesResponse(val vehicles: List<ResidentVehicleItem>? = null)
 
 /** type es «entrada» o «salida». */
-data class VehicleMovementRequest(val type: String)
+data class VehicleMovementRequest(
+    val type: String,
+    // El residente del apartamento que lo conduce en este movimiento (opcional).
+    val driverId: Int? = null
+)
 
 data class VehicleMovementData(
     val id: Int,
@@ -119,7 +123,9 @@ data class VehicleMovementData(
     val plate: String = "",
     val type: String = "",
     val createdAt: String? = null,
-    val registeredByName: String? = null
+    val registeredByName: String? = null,
+    val driverId: Int? = null,
+    val driverName: String? = null
 )
 
 /** warning avisa al guardia si el movimiento repite el anterior; el movimiento se guarda igual. */
@@ -129,3 +135,57 @@ data class VehicleMovementResponse(
     val vehicle: ResidentVehicleItem? = null,
     val warning: String? = null
 )
+
+// --- Registrar entrada por placa -------------------------------------------------------------
+
+/** Un residente del apartamento del vehículo que puede conducirlo. */
+data class PlateDriver(val id: Int, val name: String = "")
+
+/** Una persona ya registrada con el vehículo que todavía no entra: su estado de autorización y su teléfono. */
+data class WaitingVisitor(
+    val id: Int,
+    val visitorName: String = "",
+    // «pendiente» o «aprobada».
+    val approvalStatus: String = "pendiente",
+    val residentName: String? = null,
+    val apartment: String? = null,
+    val residentPhone: String? = null,
+    val vehicleType: String? = null,
+    val vehicleSpotId: Int? = null,
+    val vehicleWithoutSpot: Boolean = false
+)
+
+/**
+ * Qué es una placa. kind: «incompleta» (aún no tiene el largo de una placa), «residente», «visitante_adentro»,
+ * «visitante_esperando» o «nueva».
+ */
+data class PlateLookup(
+    val plate: String = "",
+    val kind: String = "incompleta",
+    val vehicle: ResidentVehicleItem? = null,
+    val drivers: List<PlateDriver>? = null,
+    val entry: VisitorVehicleEntryData? = null,
+    val visitors: List<WaitingVisitor>? = null,
+    val known: KnownVisitorPlate? = null
+)
+
+/** Una persona que llega en el vehículo; todas comparten el vehículo y el parqueadero. */
+data class ArrivalPerson(
+    val visitorName: String,
+    val type: String = "visitante",
+    val visitorDocument: String? = null,
+    val documentRefused: Boolean = false,
+    // Al dar el documento, la persona acepta que se guarde.
+    val mediaConsent: Boolean = false
+)
+
+data class RegisterArrivalRequest(
+    val plate: String,
+    val vehicleType: String,
+    val residentId: Int,
+    val spotId: Int? = null,
+    val withoutSpot: Boolean? = null,
+    val people: List<ArrivalPerson>
+)
+
+data class RegisterArrivalResponse(val message: String? = null, val visits: List<Visit>? = null)

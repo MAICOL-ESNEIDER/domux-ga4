@@ -1643,6 +1643,16 @@ class Visit(db.Model):
     expected_date = db.Column(db.String(10), nullable=True)
     expected_time = db.Column(db.String(5), nullable=True)
     created_at = db.Column(db.DateTime, default=utc_now)
+    # Vehículo con el que llegó la persona, anotado cuando el guardia la registra desde «Vehículos».
+    # El vehículo entra de verdad cuando la visita se autoriza (RN-010); por eso solo se guarda lo que
+    # el guardia eligió: la placa, el tipo y el parqueadero (o «sin parqueadero»). Todas las personas
+    # que llegan en el mismo carro quedan con los mismos datos.
+    vehicle_plate = db.Column(db.String(10), nullable=True, index=True)
+    vehicle_type = db.Column(db.String(10), nullable=True)
+    vehicle_spot_id = db.Column(
+        db.Integer, db.ForeignKey("parking_spots.id", name="fk_visits_vehicle_spot_id_parking_spots"), nullable=True
+    )
+    vehicle_without_spot = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())
 
     resident = db.relationship("User", foreign_keys=[resident_id])
     guard = db.relationship("User", foreign_keys=[registered_by])
@@ -1697,7 +1707,22 @@ class Visit(db.Model):
             "residentName": self.resident.full_name if self.resident else None,
             "apartment": UNIT_PLACE_LABEL if self.for_unit else self.apartment,
             "registeredByName": self.guard.full_name if self.guard else None,
+            # Para que el guardia llame al residente mientras la visita espera su respuesta; solo se
+            # manda en las visitas a un apartamento que siguen pendientes y si el residente dejó teléfono.
+            "residentPhone": self.call_phone(),
+            "vehiclePlate": self.vehicle_plate,
+            "vehicleType": self.vehicle_type,
+            "vehicleSpotId": self.vehicle_spot_id,
+            "vehicleWithoutSpot": bool(self.vehicle_without_spot),
         }
+
+    def call_phone(self):
+        """Teléfono del residente al que va la visita, solo mientras la autorización está pendiente."""
+        if self.for_unit or self.resident is None or self.resident.role == "ADMIN":
+            return None
+        if self.approval_status != "pendiente":
+            return None
+        return self.resident.phone or None
 
     @hybrid_property
     def apartment(self):
@@ -2049,9 +2074,15 @@ class VehicleMovement(db.Model):
         nullable=False,
     )
     created_at = db.Column(db.DateTime, nullable=False, default=utc_now, index=True)
+    #: Quién conducía el vehículo en este movimiento: un residente del apartamento del vehículo.
+    #: El nombre se copia para que el historial siga legible aunque la cuenta cambie.
+    driver_id = db.Column(
+        db.Integer, db.ForeignKey("users.id", name="fk_vehicle_movements_driver_id_users"), nullable=True
+    )
+    driver_name = db.Column(db.String(120), nullable=True)
 
     vehicle = db.relationship("Vehicle")
-    guard = db.relationship("User")
+    guard = db.relationship("User", foreign_keys=[registered_by])
 
     def to_dict(self):
         return {
@@ -2061,6 +2092,8 @@ class VehicleMovement(db.Model):
             "type": self.movement_type,
             "createdAt": _fmt(self.created_at),
             "registeredByName": self.guard.full_name if self.guard else None,
+            "driverId": self.driver_id,
+            "driverName": self.driver_name,
         }
 
 
