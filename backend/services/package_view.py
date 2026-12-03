@@ -138,6 +138,8 @@ def _summary_row(row, now):
         "createdAt": format_colombia(row.created_at),
         "deliveredAt": format_colombia(row.delivered_at),
         "deliveredTo": row.delivered_to,
+        "deliveredToDocument": row.delivered_to_document,
+        "deliveredToOwner": row.delivered_to_owner,
         "deliveredByName": full_name(row.deliverer_first_name, row.deliverer_last_name) or None,
         "registeredByName": full_name(row.guard_first_name, row.guard_last_name) or None,
     }
@@ -157,7 +159,8 @@ def summary_page(query, status, page, size):
         .with_entities(
             PackageItem.id, PackageItem.resident_id, PackageItem.description, PackageItem.carrier,
             PackageItem.tracking_number, PackageItem.status, PackageItem.is_deleted, PackageItem.arrived_at,
-            PackageItem.created_at, PackageItem.delivered_at, PackageItem.delivered_to, PackageItem.media_type,
+            PackageItem.created_at, PackageItem.delivered_at, PackageItem.delivered_to, PackageItem.delivered_to_document,
+            PackageItem.delivered_to_owner, PackageItem.media_type,
             PackageItem.media_url.is_not(None).label("has_media"),
             User.name.label("resident_first_name"),
             User.last_name.label("resident_last_name"),

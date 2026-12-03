@@ -503,6 +503,14 @@ data class PackageItem(
     val eventDate: String? = null,
     val eventTime: String? = null,
     val deliveredTo: String? = null,
+    // Quién lo recogió: su documento y si fue el propietario (null en entregas anteriores a este dato).
+    val deliveredToDocument: String? = null,
+    val deliveredToOwner: Boolean? = null,
+    // Recordatorios al dueño (cada 8 horas durante 3 días). callResident: ya se avisó todas las veces o
+    // está en rojo, y la portería debe llamarlo; residentPhone es el número para hacerlo.
+    val remindersSent: Int = 0,
+    val callResident: Boolean = false,
+    val residentPhone: String? = null,
     val isDeleted: Boolean = false,
     val deletedAt: String? = null,
     // Transportadora y número de guía (HU-047).
@@ -533,7 +541,14 @@ data class RegisterPackageRequest(
 )
 data class RegisterPackageResponse(val message: String?, val packageItem: PackageItem?)
 // pickupCode es el PIN de 6 dígitos o el texto del QR del código de entrega (HU-048).
-data class DeliverPackageRequest(val receivedBy: String, val pickupCode: String? = null)
+// receivedByOwner: true si lo recoge el propietario (nombre y documento opcionales); false si lo recoge
+// otra persona (nombre y documento obligatorios).
+data class DeliverPackageRequest(
+    val receivedBy: String,
+    val pickupCode: String? = null,
+    val receivedByOwner: Boolean? = null,
+    val receivedDocument: String? = null
+)
 data class UpdatePackageStatusRequest(val status: String)
 
 // Código de entrega: el QR y el PIN solo llegan cuando el residente lo genera (HU-048).

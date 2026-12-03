@@ -107,7 +107,9 @@
         {% if selected.status == "entregado" %}
         <dt>Entregado</dt>
         <dd>{{ selected.deliveredAt|date_es }}{% if selected.deliveredByName %} · lo entregó {{ selected.deliveredByName }}{% endif %}</dd>
-        <dt>Lo recibió</dt><dd>{{ selected.deliveredTo or "No se anotó quién" }}</dd>
+        <dt>Lo recibió</dt>
+        <dd>{{ selected.deliveredTo or "No se anotó quién" }}{% if selected.deliveredToOwner %} (el propietario){% elif selected.deliveredToOwner is sameas false %} (otra persona){% endif %}</dd>
+        {% if selected.deliveredToDocument %}<dt>Documento de quien lo recibió</dt><dd class="mono">{{ selected.deliveredToDocument }}</dd>{% endif %}
         {% endif %}
       </dl>
 

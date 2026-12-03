@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -19,6 +20,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -256,13 +258,36 @@ private fun PackageCard(
                 if (item.hasPickupCode) {
                     DomuxStatusBadge("Código de entrega generado", DomuxBadgeTone.SUCCESS)
                 }
+                // Ya se le avisó al dueño todas las veces: a la portería se le sugiere llamarlo.
+                if (canRegister && item.callResident) {
+                    val context = LocalContext.current
+                    Text(
+                        "⚠ Ya se le avisó al dueño ${item.remindersSent} veces y sigue sin recogerlo. Llama al residente.",
+                        color = DomuxColor.Bad,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    if (!item.residentPhone.isNullOrBlank()) {
+                        OutlinedButton(
+                            onClick = { dialPortal(context, item.residentPhone) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        ) { Text("Llamar al residente · ${item.residentPhone}") }
+                    }
+                }
             }
             if (item.eventDate != null || item.eventTime != null) {
                 Text("Registro: ${item.eventDate.orEmpty()} ${item.eventTime.orEmpty()}")
             }
             MediaAttachmentChip(item.mediaUrl, item.mediaType, "Foto del paquete")
             if (item.status == "entregado" && !item.deliveredTo.isNullOrBlank()) {
-                Text("Recibido por: ${item.deliveredTo}")
+                Text(
+                    "Recibido por: ${item.deliveredTo}" +
+                        when (item.deliveredToOwner) {
+                            true -> " (el propietario)"
+                            false -> " (otra persona)"
+                            null -> ""
+                        }
+                )
+                if (!item.deliveredToDocument.isNullOrBlank()) Text("Documento: ${item.deliveredToDocument}")
             }
             if (canRegister) {
                 if (item.isDeleted) {
@@ -309,47 +334,70 @@ fun DeliveryDialog(
     target: DeliveryTarget,
     busy: Boolean,
     error: String?,
-    onConfirm: (receivedBy: String, pin: String) -> Unit,
+    onConfirm: (receivedBy: String, pin: String, byOwner: Boolean, document: String) -> Unit,
     onDismiss: () -> Unit
 ) {
-    var receiver by rememberSaveable { mutableStateOf("") }
-    var pin by rememberSaveable { mutableStateOf("") }
     val item = target.item
+    // Si se leyó un código de entrega, lo recoge otra persona; si no, lo normal es que sea el propietario.
+    var byOwner by rememberSaveable { mutableStateOf(target.scannedCode == null) }
+    var receiver by rememberSaveable { mutableStateOf("") }
+    var document by rememberSaveable { mutableStateOf("") }
+    var pin by rememberSaveable { mutableStateOf("") }
+    val canConfirm = !busy && (byOwner || (receiver.isNotBlank() && document.isNotBlank()))
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Confirmar entrega") },
+        title = { Text("¿Quién recoge el paquete?") },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text("¿A quién se entregó ${item.description.orEmpty()}?")
+                Text(item.description.orEmpty().ifBlank { "Paquete sin descripción" })
                 Text(
                     "Para: ${item.residentName.orEmpty()} · ${item.apartment.orEmpty()}",
                     style = MaterialTheme.typography.bodySmall
                 )
                 if (target.scannedCode != null) {
-                    Text("✓ Código de entrega correcto. Escribe el nombre de quien recibe.")
-                } else if (item.hasPickupCode) {
+                    Text("✓ Código de entrega correcto.", style = MaterialTheme.typography.bodySmall)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = byOwner,
+                        onClick = { byOwner = true },
+                        label = { Text("El propietario") }
+                    )
+                    FilterChip(
+                        selected = !byOwner,
+                        onClick = { byOwner = false },
+                        label = { Text("Otra persona") }
+                    )
+                }
+                if (!byOwner && target.scannedCode == null && item.hasPickupCode) {
                     Text(
-                        "El residente generó un código de entrega. Si recoge otra persona, pídele el PIN " +
-                            "de 6 dígitos (o escanea su QR). Sin PIN se entiende que " +
-                            "lo recoge el residente y el código se anula.",
+                        "El residente generó un código de entrega. Pídele a quien recoge el PIN de 6 dígitos " +
+                            "o escanea su QR. Sin código se entiende que lo recoge el propietario y el código se anula.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
                 OutlinedTextField(
                     value = receiver,
                     onValueChange = { receiver = it },
-                    label = { Text("Nombre de quien recibe") },
+                    label = { Text(if (byOwner) "Nombre (opcional)" else "Nombre de quien recoge *") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                if (target.scannedCode == null && item.hasPickupCode) {
+                OutlinedTextField(
+                    value = document,
+                    onValueChange = { document = it.filter { c -> c.isLetterOrDigit() }.take(20) },
+                    label = { Text(if (byOwner) "Documento (opcional)" else "Documento de quien recoge *") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                if (target.scannedCode == null && item.hasPickupCode && !byOwner) {
                     OutlinedTextField(
                         value = pin,
                         onValueChange = { pin = it.filter(Char::isDigit).take(6) },
-                        label = { Text("PIN de entrega (si recoge otra persona)") },
+                        label = { Text("PIN de entrega (si lo tiene)") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.fillMaxWidth()
@@ -362,8 +410,8 @@ fun DeliveryDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = receiver.isNotBlank() && !busy,
-                onClick = { onConfirm(receiver, pin) }
+                enabled = canConfirm,
+                onClick = { onConfirm(receiver, pin, byOwner, document) }
             ) { Text("Registrar entrega") }
         },
         dismissButton = {

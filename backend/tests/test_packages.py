@@ -20,7 +20,7 @@ from auth import generate_token
 from errors import ApiError
 from extensions import db
 from models import AuditLog, Notification, PackageItem, PackagePickupCode, User
-from services import package_service
+from services import alert_service, package_service
 from structure_fixtures import apartment_for
 from time_utils import utc_now
 
@@ -528,6 +528,138 @@ class PackageTests(unittest.TestCase):
         self.assertIsNone(stored.used_at)
         notice = Notification.query.filter_by(user_id=self.resident.id, title="Paquete entregado").one()
         self.assertNotIn("código de entrega", notice.message)
+
+    # --- Recordatorios al dueño: cada 8 horas durante 3 días --------------------
+
+    def reminders(self):
+        return Notification.query.filter_by(user_id=self.resident.id, title="Tu paquete sigue en portería").count()
+
+    def test_no_reminder_before_eight_hours(self):
+        self.make_package(arrived_minutes_ago=7 * 60 + 59)
+
+        self.assertEqual(alert_service.run_alerts(), 0)
+        self.assertEqual(self.reminders(), 0)
+
+    def test_first_reminder_after_eight_hours_and_never_twice_for_the_same_slot(self):
+        package = self.make_package(arrived_minutes_ago=8 * 60 + 5)
+
+        self.assertEqual(alert_service.run_alerts(), 1)
+        self.assertEqual(alert_service.run_alerts(), 0)
+
+        self.assertEqual(self.reminders(), 1)
+        self.assertEqual(db.session.get(PackageItem, package.id).reminders_sent, 1)
+
+    def test_a_late_check_sends_one_reminder_not_a_burst(self):
+        package = self.make_package(arrived_minutes_ago=30 * 60)
+
+        alert_service.run_alerts()
+
+        self.assertEqual(self.reminders(), 1)
+        self.assertEqual(db.session.get(PackageItem, package.id).reminders_sent, 3)
+
+    def test_the_next_slot_sends_the_next_reminder(self):
+        package = self.make_package(arrived_minutes_ago=8 * 60 + 5)
+        alert_service.run_alerts()
+        package.arrived_at = utc_now() - timedelta(hours=16, minutes=5)
+        db.session.commit()
+
+        alert_service.run_alerts()
+
+        self.assertEqual(self.reminders(), 2)
+
+    def test_it_stops_after_nine_reminders_and_asks_the_guard_to_call(self):
+        package = self.make_package(arrived_minutes_ago=100 * 60)
+
+        alert_service.run_alerts()
+        alert_service.run_alerts()
+
+        self.assertEqual(self.reminders(), 1)
+        stored = db.session.get(PackageItem, package.id)
+        self.assertEqual(stored.reminders_sent, 9)
+        item = stored.to_dict()
+        self.assertTrue(item["callResident"])
+        last = Notification.query.filter_by(user_id=self.resident.id, title="Tu paquete sigue en portería").one()
+        self.assertIn("último recordatorio", last.message)
+
+    def test_a_delivered_trashed_or_unit_package_gets_no_reminders(self):
+        self.make_package(status="entregado", arrived_minutes_ago=30 * 60)
+        self.make_package(arrived_minutes_ago=30 * 60, is_deleted=True)
+        self.make_package(arrived_minutes_ago=30 * 60, for_unit=True)
+
+        self.assertEqual(alert_service.run_alerts(), 0)
+
+    def test_a_young_package_does_not_ask_to_call_and_a_red_one_does(self):
+        young = self.make_package(arrived_minutes_ago=60)
+        old = self.make_package(arrived_minutes_ago=73 * 60)
+
+        self.assertFalse(young.to_dict()["callResident"])
+        self.assertTrue(old.to_dict()["callResident"])
+
+    def test_the_guard_list_checks_the_reminders(self):
+        self.make_package(arrived_minutes_ago=9 * 60)
+
+        self.list_packages()
+
+        self.assertEqual(self.reminders(), 1)
+
+    # --- Quién recoge el paquete (pantalla «¿Quién lo recoge?») --------------
+
+    def test_the_owner_can_take_the_package_without_name_or_document(self):
+        package = self.make_package()
+
+        response = self.deliver(package, receiver=None, receivedByOwner=True)
+
+        self.assertEqual(response.status_code, 200, response.get_json())
+        item = response.get_json()["packageItem"]
+        self.assertEqual(item["status"], "entregado")
+        self.assertTrue(item["deliveredToOwner"])
+        self.assertEqual(item["deliveredTo"], self.resident.full_name)
+        self.assertIsNone(item["deliveredToDocument"])
+
+    def test_someone_else_must_give_name_and_document(self):
+        package = self.make_package()
+
+        no_document = self.deliver(package, receivedByOwner=False)
+        no_name = self.deliver(package, receiver="", receivedByOwner=False, receivedDocument="1020304050")
+
+        self.assertEqual(no_document.status_code, 400)
+        self.assertIn("documento", no_document.get_json()["error"])
+        self.assertEqual(no_name.status_code, 400)
+        self.assertEqual(db.session.get(PackageItem, package.id).status, "pendiente")
+
+    def test_someone_else_with_name_and_document_is_recorded(self):
+        package = self.make_package()
+
+        response = self.deliver(package, receivedByOwner=False, receivedDocument=" 1020304050 ")
+
+        self.assertEqual(response.status_code, 200, response.get_json())
+        item = response.get_json()["packageItem"]
+        self.assertFalse(item["deliveredToOwner"])
+        self.assertEqual(item["deliveredToDocument"], "1020304050")
+        self.assertEqual(item["deliveredTo"], "Tercero Pérez")
+
+    def test_the_owner_may_leave_a_name_and_document_if_they_want(self):
+        package = self.make_package()
+
+        response = self.deliver(package, receiver="Residente", receivedByOwner=True, receivedDocument="99")
+
+        self.assertEqual(response.status_code, 200, response.get_json())
+        self.assertEqual(response.get_json()["packageItem"]["deliveredToDocument"], "99")
+
+    def test_an_old_app_that_only_sends_the_name_still_delivers(self):
+        package = self.make_package()
+
+        response = self.deliver(package)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.get_json()["packageItem"]["deliveredToOwner"])
+
+    def test_the_owner_flag_must_be_yes_or_no(self):
+        package = self.make_package()
+
+        response = self.deliver(package, receivedByOwner="si")
+
+        self.assertEqual(response.status_code, 400)
 
     def test_a_resident_cannot_deliver_even_with_the_code(self):
         package = self.make_package()

@@ -96,6 +96,10 @@ def apartment_label(tower_name, code):
 #: Lo que se muestra en lugar del apartamento en una visita o un paquete de la unidad.
 UNIT_PLACE_LABEL = "Administración (zonas comunes)"
 
+#: Al dueño de un paquete que espera en portería se le recuerda cada 8 horas durante 3 días: 9 avisos.
+PACKAGE_REMINDER_HOURS = 8
+PACKAGE_REMINDER_MAX = 9
+
 class RetirableMixin:
     """Retiro lógico (DEC-090 y ADR-013): la fila nunca se borra, se marca.
 
@@ -1421,6 +1425,12 @@ class PackageItem(db.Model):
     arrived_at = db.Column(db.DateTime, nullable=True)
     delivered_at = db.Column(db.DateTime, nullable=True)
     delivered_to = db.Column(db.String(120), nullable=True)
+    # El documento de quien lo recogió y si fue el propietario (None: entregas anteriores a este dato).
+    delivered_to_document = db.Column(db.String(30), nullable=True)
+    delivered_to_owner = db.Column(db.Boolean, nullable=True)
+    # Recordatorios al dueño mientras el paquete espera en portería: cuántos van y cuándo fue el último.
+    reminders_sent = db.Column(db.Integer, nullable=False, default=0, server_default="0")
+    last_reminder_at = db.Column(db.DateTime, nullable=True)
     delivered_by_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
     is_deleted = db.Column(db.Boolean, default=False, nullable=False)
     deleted_at = db.Column(db.DateTime, nullable=True)
@@ -1460,6 +1470,11 @@ class PackageItem(db.Model):
             "arrivedAt": _fmt(self.arrived_at),
             "hoursWaiting": None if waiting is None else waiting // 60,
             "claimAlert": self.claim_alert(now),
+            "remindersSent": self.reminders_sent or 0,
+            # Ya se le avisó al dueño todas las veces (o pasó el plazo en rojo): la portería debe llamarlo.
+            "callResident": self.status == "pendiente" and not self.is_deleted and not self.for_unit
+            and ((self.reminders_sent or 0) >= PACKAGE_REMINDER_MAX or self.claim_alert(now) == "rojo"),
+            "residentPhone": (self.resident.phone or None) if self.resident and not self.for_unit else None,
             "hasPickupCode": self.active_pickup_code is not None,
             "status": self.status or "pendiente",
             "mediaUrl": self.media_url,
@@ -1471,6 +1486,8 @@ class PackageItem(db.Model):
             "isDeleted": bool(self.is_deleted),
             "deletedAt": _fmt(self.deleted_at),
             "deliveredTo": self.delivered_to,
+            "deliveredToDocument": self.delivered_to_document,
+            "deliveredToOwner": self.delivered_to_owner,
             "deliveredByName": self.delivered_by.full_name if self.delivered_by else None,
             "forUnit": bool(self.for_unit),
             "residentName": self.resident.full_name if self.resident else None,
