@@ -12,7 +12,7 @@ from sqlalchemy import func
 from sqlalchemy.orm import aliased
 
 from extensions import db
-from models import User, Visit, visit_stay
+from models import User, Visit, visit_destination, visit_stay
 from services.list_view import full_name
 from services.media import decode_media
 from time_utils import format_colombia, utc_now
@@ -52,6 +52,7 @@ def _summary_row(row, now):
         "residentId": row.resident_id,
         "residentName": full_name(row.resident_first_name, row.resident_last_name),
         "apartment": row.apartment,
+        "destination": visit_destination(row.for_unit, row.resident_role),
         "visitorName": row.visitor_name or "",
         "type": row.type or "",
         "description": row.description,
@@ -96,6 +97,8 @@ def summary_page(query, inside, page, size):
             Visit.document_refused,
             resident.name.label("resident_first_name"),
             resident.last_name.label("resident_last_name"),
+            resident.role.label("resident_role"),
+            Visit.for_unit,
             Visit.apartment.label("apartment"),
             guard.name.label("guard_first_name"),
             guard.last_name.label("guard_last_name"),

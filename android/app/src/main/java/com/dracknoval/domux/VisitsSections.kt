@@ -205,6 +205,7 @@ fun VisitListSection(
                     visit = visit,
                     isResident = isResident,
                     isGuard = isGuard,
+                    isAdmin = !isResident && !isGuard,
                     busy = state.busy,
                     onDecision = { onDecision(visit, it) },
                     onAuthorizeByCall = { onAuthorizeByCall(visit) },
@@ -231,6 +232,7 @@ private fun VisitCard(
     visit: Visit,
     isResident: Boolean,
     isGuard: Boolean,
+    isAdmin: Boolean,
     busy: Boolean,
     onDecision: (String) -> Unit,
     onAuthorizeByCall: () -> Unit,
@@ -263,7 +265,11 @@ private fun VisitCard(
                 )
             }
             Text("${visit.type.replaceFirstChar(Char::uppercase)} · ${whenText(visit.createdAt)}")
-            Text("Para: ${visit.residentName.orEmpty()} · ${visit.apartment.orEmpty()}")
+            when (visit.destination) {
+                "administracion" -> Text("Viene a: la administración")
+                "unidad" -> Text("Viene a: la unidad (zonas comunes)")
+                else -> Text("Para: ${visit.residentName.orEmpty()} · ${visit.apartment.orEmpty()}")
+            }
             if (visit.mediaConsent && !visit.visitorDocument.isNullOrBlank()) {
                 Text("Documento: ${visit.visitorDocument}")
             } else if (visit.documentRefused) {
@@ -288,6 +294,7 @@ private fun VisitCard(
                     "llamada" -> "por llamada"
                     "qr" -> "por QR"
                     "app" -> "desde la app"
+                    "administracion" -> "por la administración"
                     else -> "pendiente"
                 }
             )
@@ -298,7 +305,9 @@ private fun VisitCard(
                     style = MaterialTheme.typography.bodySmall
                 )
             }
-            if (isResident && visit.approvalStatus == "pendiente") {
+            // La administración decide sobre las visitas que vienen a ella o a la unidad (las de un apartamento las decide el residente).
+            val adminDecides = isAdmin && visit.destination in listOf("administracion", "unidad")
+            if ((isResident || adminDecides) && visit.approvalStatus == "pendiente") {
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     TextButton(onClick = { onDecision("aprobada") }, enabled = !busy) { Text("Autorizar") }
                     TextButton(onClick = { onDecision("rechazada") }, enabled = !busy) { Text("Rechazar") }
@@ -427,6 +436,8 @@ fun VisitRegistrationSection(
     onMessage: (String) -> Unit,
     onRegister: (request: RegisterVisitRequest, onSuccess: () -> Unit) -> Unit
 ) {
+    // A quién viene: un residente (se busca), la administración o la unidad (zonas comunes).
+    var destination by rememberSaveable { mutableStateOf("residente") }
     var resident by remember { mutableStateOf<ResidentSummary?>(null) }
     var visitorName by rememberSaveable { mutableStateOf("") }
     var visitorDocument by rememberSaveable { mutableStateOf("") }
@@ -442,8 +453,6 @@ fun VisitRegistrationSection(
     var description by rememberSaveable { mutableStateOf("") }
     var stay by remember { mutableStateOf<Int?>(null) }
     var attempted by rememberSaveable { mutableStateOf(false) }
-    // Registro simple: lo obligatorio a la vista; la estadía, los detalles y la foto en «Más datos».
-    var showMore by rememberSaveable { mutableStateOf(false) }
 
     Column(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -455,7 +464,36 @@ fun VisitRegistrationSection(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text("Registrar visita", style = MaterialTheme.typography.titleMedium)
-                DomuxResidentSearchField(resident, { resident = it })
+                Text("¿A quién viene?", style = MaterialTheme.typography.titleSmall)
+                Row(
+                    modifier = Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf(
+                        "residente" to "Un residente",
+                        "administracion" to "La administración",
+                        "unidad" to "La unidad"
+                    ).forEach { (value, label) ->
+                        FilterChip(
+                            selected = destination == value,
+                            onClick = { destination = value },
+                            label = { Text(label) }
+                        )
+                    }
+                }
+                when (destination) {
+                    "residente" -> DomuxResidentSearchField(resident, { resident = it })
+                    "administracion" -> Text(
+                        "La administración decide si lo deja pasar: le llega el aviso y también puedes llamarla.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = DomuxColor.TextSoft
+                    )
+                    else -> Text(
+                        "Para las zonas comunes (técnicos, contratistas). La administración decide si lo deja pasar.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = DomuxColor.TextSoft
+                    )
+                }
                 OutlinedTextField(
                     value = visitorName,
                     onValueChange = { visitorName = it },
@@ -492,19 +530,8 @@ fun VisitRegistrationSection(
                     onDocument = { visitorDocument = it },
                     attempted = attempted
                 )
-                TextButton(onClick = { showMore = !showMore }) {
-                    Text(if (showMore) "Ocultar los datos opcionales" else "Más datos (opcional): estadía, detalles y foto")
-                }
-                if (showMore) {
-                    StayChips(stay, { stay = it })
-                    OutlinedTextField(
-                        value = description,
-                        onValueChange = { description = it },
-                        label = { Text(if (visitorType == "domiciliario") "Detalles del pedido (opcional)" else "Detalles (opcional)") },
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-                if (showMore && documentChoice == DOCUMENT_GIVEN) {
+                // La foto es opcional y solo se guarda si la persona dio su documento (así lo permite la ley).
+                if (documentChoice == DOCUMENT_GIVEN) {
                     Text("Foto del visitante (opcional)", style = MaterialTheme.typography.titleSmall)
                     MediaAttachmentPicker(
                         photoName,
@@ -518,6 +545,27 @@ fun VisitRegistrationSection(
                         onClear = { photoUrl = null; photoType = null; photoName = null }
                     )
                 }
+                if (visitorType != "visitante") {
+                    OutlinedTextField(
+                        value = description,
+                        onValueChange = { description = it.take(250) },
+                        label = {
+                            Text(
+                                if (visitorType == "domiciliario") "Detalles del pedido (opcional)"
+                                else "Detalles del trabajo (opcional)"
+                            )
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+                StayChips(stay, { stay = it })
+                if (destination == "residente" && (stay ?: 0) >= 2 * 24 * 60) {
+                    Text(
+                        "Como se queda 2 días o más, DOMUX le crea un QR cuando el residente lo autorice y entre.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = DomuxColor.TextSoft
+                    )
+                }
                 Button(
                     onClick = {
                         attempted = true
@@ -529,13 +577,16 @@ fun VisitRegistrationSection(
                                 "Escribe el número del documento o marca «No quiso darlo»."
                             else -> null
                         }
-                        if (target == null || visitorName.isBlank()) {
-                            onMessage("Selecciona residente y escribe el nombre del visitante.")
+                        if (destination == "residente" && target == null) {
+                            onMessage("Selecciona el residente al que viene.")
+                        } else if (visitorName.isBlank()) {
+                            onMessage("Escribe el nombre del visitante.")
                         } else if (documentProblem != null) {
                             onMessage(documentProblem)
                         } else {
                             val request = RegisterVisitRequest(
-                                residentId = target.id,
+                                residentId = if (destination == "residente") target?.id else null,
+                                destination = destination,
                                 visitorName = visitorName.trim(),
                                 type = visitorType,
                                 visitorDocument = if (given) visitorDocument.trim() else null,
@@ -544,7 +595,7 @@ fun VisitRegistrationSection(
                                 mediaConsent = given,
                                 mediaUrl = if (given) photoUrl else null,
                                 mediaType = if (given) photoType else null,
-                                description = description.trim().ifEmpty { null },
+                                description = if (visitorType != "visitante") description.trim().ifEmpty { null } else null,
                                 expectedStayMinutes = stay
                             )
                             onRegister(request) {
@@ -618,7 +669,7 @@ private fun VisitorDocumentSection(
             )
         }
         DOCUMENT_REFUSED -> Text(
-            "Queda anotado que no quiso darlo. La visita se registra igual y el residente decide si la deja entrar.",
+            "Queda anotado que no quiso darlo. La visita se registra igual y quien la recibe decide si la deja entrar.",
             style = MaterialTheme.typography.bodyMedium
         )
         else -> if (attempted) {

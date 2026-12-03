@@ -1526,6 +1526,13 @@ class PackagePickupCode(db.Model):
         return self.used_at is None and self.revoked_at is None
 
 
+def visit_destination(for_unit, resident_role):
+    """A quién viene una visita: «unidad» (zonas comunes), «administracion» o «residente» (un apartamento)."""
+    if for_unit:
+        return "unidad"
+    return "administracion" if resident_role == "ADMIN" else "residente"
+
+
 class Visit(db.Model):
     """Visita a un apartamento: quién llega, quién la autoriza y cuándo entra y sale.
 
@@ -1633,6 +1640,7 @@ class Visit(db.Model):
             "isOverstay": self.is_overstay(),
             "createdAt": _fmt(self.created_at),
             "forUnit": bool(self.for_unit),
+            "destination": visit_destination(self.for_unit, self.resident.role if self.resident else None),
             "expectedDate": self.expected_date,
             "expectedTime": self.expected_time,
             "events": [event.to_dict() for event in self.events],
