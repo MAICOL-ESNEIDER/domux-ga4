@@ -113,6 +113,16 @@ def alert_overdue_vehicles(now=None):
                 f"{spot}. El máximo es {_days_text(max_days)}.",
                 "vehicle",
             )
+        # Al residente al que visita también se le avisa, para que su visitante lo saque a tiempo.
+        host_id = entry.visit.resident_id if entry.visit is not None else None
+        if host_id is not None:
+            notify_user(
+                host_id,
+                "El vehículo de tu visita pasó el tiempo máximo",
+                f"El vehículo {entry.plate} de tu visita lleva {_days_text(days)} en la unidad{spot}. "
+                f"El máximo es {_days_text(max_days)}: pídele que lo retire.",
+                "vehicle",
+            )
         sent += 1
     return sent
 

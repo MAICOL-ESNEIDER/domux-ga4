@@ -60,6 +60,15 @@ def register_vehicle_exit(entry_id):
     return jsonify({"message": message, "vehicleEntry": entry.to_dict()})
 
 
+@bp.get("/vehicle-entries/known")
+@token_required
+@role_required("GUARD")
+def known_visitor_plate():
+    """Lo que se sabe de una placa que ya entró antes (tipo, a quién visitó), para llenar el formulario solo."""
+    found = vehicles.known_visitor_plate(request.args.get("plate"))
+    return jsonify({"known": found})
+
+
 @bp.get("/vehicle-entries")
 @token_required
 @role_required("GUARD", "ADMIN")
@@ -83,6 +92,14 @@ def list_vehicle_entries():
 
 
 # --- Vehículos de residentes (HU-040) ---------------------------------------
+
+@bp.get("/resident-vehicles/summary")
+@token_required
+@role_required("GUARD", "ADMIN")
+def resident_vehicles_summary():
+    """Cuántos vehículos de residentes hay, cuántos adentro y cuántos afuera."""
+    return jsonify(vehicles.resident_vehicle_counts())
+
 
 @bp.get("/resident-vehicles")
 @token_required

@@ -408,6 +408,54 @@ class VehicleTests(unittest.TestCase):
         self.assertEqual(self.board(self.resident).status_code, 403)
         self.assertEqual(self.client.get("/api/parking/visitor-spots").status_code, 401)
 
+    # --- Contadores de vehículos de residentes y avisos al anfitrión --------
+
+    def test_the_resident_vehicle_summary_counts_inside_and_outside(self):
+        db.session.add(Vehicle(
+            unit_id=self.other_apartment.unit.id, plate="DEF456", vehicle_type="moto",
+            make_model="Yamaha", year=2021, registered_owner="Vecino Prueba", color="Negro",
+        ))
+        db.session.commit()
+        url = "/api/resident-vehicles/summary"
+        first = self.client.get(url, headers=self.auth(self.guard)).get_json()
+        self.assertEqual(first, {"total": 2, "inside": 0, "outside": 2})
+        self.client.post("/api/resident-vehicles/ABC123/movements", json={"type": "entrada"}, headers=self.auth(self.guard))
+        self.client.post("/api/resident-vehicles/DEF456/movements", json={"type": "entrada"}, headers=self.auth(self.guard))
+        self.client.post("/api/resident-vehicles/DEF456/movements", json={"type": "salida"}, headers=self.auth(self.guard))
+        second = self.client.get(url, headers=self.auth(self.admin)).get_json()
+        self.assertEqual(second, {"total": 2, "inside": 1, "outside": 1})
+        self.assertEqual(self.client.get(url, headers=self.auth(self.resident)).status_code, 403)
+
+    def test_the_resident_who_hosts_a_vehicle_is_told_when_it_passes_the_time_limit(self):
+        entry_id = self.enter(plate="OLD123").get_json()["vehicleEntry"]["id"]
+        row = db.session.get(VisitorVehicleEntry, entry_id)
+        row.entered_at = utc_now() - timedelta(days=5)
+        db.session.commit()
+        self.board()  # consultar la portería dispara el aviso
+        mine = Notification.query.filter_by(user_id=self.resident.id).all()
+        self.assertEqual([item.title for item in mine], ["El vehículo de tu visita pasó el tiempo máximo"])
+        self.assertIn("OLD123", mine[0].message)
+        self.assertTrue(Notification.query.filter_by(user_id=self.guard.id, title="Vehículo visitante pasó el tiempo máximo").count())
+        # No se repite en la siguiente consulta.
+        self.board()
+        self.assertEqual(Notification.query.filter_by(user_id=self.resident.id).count(), 1)
+
+    def test_a_plate_that_entered_before_fills_in_its_type_and_host(self):
+        url = "/api/vehicle-entries/known?plate="
+        self.assertIsNone(self.client.get(url + "NEW123", headers=self.auth(self.guard)).get_json()["known"])
+        entry = self.enter(plate="MOT45D", vehicleType="moto").get_json()["vehicleEntry"]
+        self.leave(entry["id"])
+        self.enter(plate="MOT45D", vehicleType="moto")
+        known = self.client.get(url + "mot-45d", headers=self.auth(self.guard)).get_json()["known"]
+        self.assertEqual(known["plate"], "MOT45D")
+        self.assertEqual(known["vehicleType"], "moto")
+        self.assertEqual(known["times"], 2)
+        self.assertEqual(known["apartment"], "Torre 1 · Apto 101")
+        self.assertEqual(known["visitorName"], "Visita de prueba")
+        # Una placa a medias no dice nada, y solo la portería lo consulta.
+        self.assertIsNone(self.client.get(url + "MOT", headers=self.auth(self.guard)).get_json()["known"])
+        self.assertEqual(self.client.get(url + "MOT45D", headers=self.auth(self.admin)).status_code, 403)
+
     # --- Tiempo máximo de parqueo (HU-041, RN-015) --------------------------
 
     def age_entry(self, entry_id, days):
@@ -427,11 +475,12 @@ class VehicleTests(unittest.TestCase):
         self.assertIn("V-01", alerts[0]["message"])
         self.assertIn("3 días", alerts[0]["message"])
         self.assertEqual(second.get_json()["notifications"], first.get_json()["notifications"])
-        self.assertEqual(Notification.query.filter_by(type="vehicle").count(), 2)
+        # Los dos guardias y el residente al que visita el vehículo; la administración no.
+        self.assertEqual(Notification.query.filter_by(type="vehicle").count(), 3)
         for guard in (self.guard, self.other_guard):
             self.assertEqual(Notification.query.filter_by(type="vehicle", user_id=guard.id).count(), 1)
-        for other in (self.admin, self.resident):
-            self.assertEqual(Notification.query.filter_by(type="vehicle", user_id=other.id).count(), 0)
+        self.assertEqual(Notification.query.filter_by(type="vehicle", user_id=self.resident.id).count(), 1)
+        self.assertEqual(Notification.query.filter_by(type="vehicle", user_id=self.admin.id).count(), 0)
 
     def test_a_vehicle_inside_the_maximum_time_does_not_alert(self):
         entry = self.enter().get_json()["vehicleEntry"]
@@ -465,7 +514,7 @@ class VehicleTests(unittest.TestCase):
         self.assertTrue(board["spots"][0]["entry"]["isOverdue"])
         self.assertFalse(board["spots"][1]["entry"]["isOverdue"])
         self.assertEqual([item["plate"] for item in listed["vehicleEntries"]], ["XYZ789"])
-        self.assertEqual(Notification.query.filter_by(type="vehicle").count(), 2)
+        self.assertEqual(Notification.query.filter_by(type="vehicle").count(), 3)
 
     def test_the_unit_can_change_the_maximum_time(self):
         entry = self.enter().get_json()["vehicleEntry"]
