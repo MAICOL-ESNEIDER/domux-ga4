@@ -194,9 +194,8 @@ class VehiclePlateFlowTests(unittest.TestCase):
         ok = self.arrive(withoutSpot=True)
         self.assertEqual(ok.status_code, 201)
         self.assertTrue(ok.get_json()["visits"][0]["vehicleWithoutSpot"])
-        db.session.query(Visit).delete()
-        db.session.commit()
-        mixed = self.arrive(withoutSpot=True, spotId=self.spot1.id)
+        # Otro vehículo distinto: así no hace falta borrar visitas (PostgreSQL no deja si tienen eventos).
+        mixed = self.arrive(plate="OTR111", withoutSpot=True, spotId=self.spot1.id)
         self.assertEqual(mixed.status_code, 400)
 
     def test_a_resident_plate_cannot_be_registered_as_a_visitor(self):
