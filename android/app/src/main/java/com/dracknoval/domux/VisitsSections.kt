@@ -95,7 +95,9 @@ fun VisitListSection(
     onEntry: (Visit) -> Unit,
     onExit: (Visit) -> Unit,
     // El texto con el que abre la caja de búsqueda (lo deja puesto el buscador general).
-    initialSearch: String = ""
+    initialSearch: String = "",
+    // Avisa si el buscador y los filtros están a la vista (para esconder los botones de arriba).
+    onBarExpandedChange: (Boolean) -> Unit = {}
 ) {
     // El texto del buscador vive aquí y el ViewModel recibe el valor ya aplicado, tras una pausa.
     var searchText by rememberSaveable { mutableStateOf(initialSearch) }
@@ -142,7 +144,8 @@ fun VisitListSection(
             onSearch = { searchText = it },
             searchLabel = "Buscar visita",
             searchHint = "Visitante, residente o apartamento",
-            sheetTitle = "Filtros de visitas"
+            sheetTitle = "Filtros de visitas",
+            onExpandedChange = onBarExpandedChange
         ) {
             DomuxFilterGroup("Estado") {
                 statusFilters.forEach { (label, value) ->

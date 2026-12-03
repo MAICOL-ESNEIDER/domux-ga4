@@ -93,6 +93,8 @@ fun PackageListSection(
     val unclaimed = state.packages.filter { !it.isDeleted && it.claimAlert != null }
     val unclaimedRed = unclaimed.count { it.claimAlert == "rojo" }
     val filtering = state.statusFilter != null || searchText.isNotBlank()
+    // Con el buscador y los filtros plegados se esconden también los botones y la alerta de arriba.
+    var barExpanded by rememberSaveable { mutableStateOf(true) }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -112,7 +114,8 @@ fun PackageListSection(
             onSearch = { searchText = it },
             searchLabel = "Buscar paquete",
             searchHint = "Residente, apartamento, guía o paquete",
-            sheetTitle = "Filtros de paquetes"
+            sheetTitle = "Filtros de paquetes",
+            onExpandedChange = { barExpanded = it }
         ) {
             DomuxFilterGroup("Estado") {
                 filters.forEach { (label, value) ->
@@ -120,7 +123,7 @@ fun PackageListSection(
                 }
             }
         }
-        if (unclaimed.isNotEmpty()) {
+        if (barExpanded && unclaimed.isNotEmpty()) {
             DomuxMessageBanner(
                 message = if (canRegister) {
                     "${unclaimed.size} paquete(s) llevan más de ${rules.orangeHours} horas sin reclamar" +
@@ -133,7 +136,7 @@ fun PackageListSection(
         }
         // El ícono de recargar de la barra de arriba vuelve a pedir los paquetes.
         OnScreenRefresh(onRefresh)
-        if (canRegister) {
+        if (canRegister && barExpanded) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = onScan, enabled = !state.busy) { Text("Escanear código de entrega") }
                 // Si el QR no se puede leer (pantalla rota, poca luz), el guardia escribe el PIN.
@@ -567,8 +570,12 @@ fun PackageRegistrationSection(
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
-                DatePickerField("Fecha del paquete", date, { date = it })
-                TimePickerField("Hora del paquete", time) { time = it }
+                // La portería no anota fecha ni hora: el paquete queda con el momento en que se registra.
+                // La administración sí puede decir cuándo se espera lo de la unidad.
+                if (forUnit) {
+                    DatePickerField("Fecha del paquete", date, { date = it })
+                    TimePickerField("Hora del paquete", time) { time = it }
+                }
                 MediaAttachmentPicker(
                     mediaName,
                     { url, type, name ->
