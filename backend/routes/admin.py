@@ -21,6 +21,7 @@ from models import (
 from routes.auth import locked_response
 from routes.common import json_body, page_args
 from services.global_search import _like, _matches, guard_document_match
+from services import report_service
 from services.audit_service import add_audit_log
 from services.login_attempt_service import (
     LOCK_MINUTES,
@@ -126,6 +127,14 @@ def post_import_census():
 def get_admin_summary():
     """Lo pendiente de hoy: contadores y las PQRS y reservas más urgentes (HU-081)."""
     return jsonify(admin_summary(g.current_user))
+
+
+@bp.get("/admin/reports/overview")
+@token_required
+@role_required("ADMIN")
+def get_reports_overview():
+    """Los números de paquetes, visitas, vehículos y reservas para la página de informes (solo lectura)."""
+    return jsonify(report_service.overview())
 
 
 @bp.get("/admin/export/legal-report")

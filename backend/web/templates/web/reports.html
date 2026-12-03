@@ -1,0 +1,57 @@
+{% extends "web/base.html" %}
+{% from "web/_macros.html" import counter %}
+{% set page_title = "Informes" %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Informes</h1>
+    <p>Los números de paquetes, visitas, vehículos y reservas. Solo se leen: para cambiar algo, entra a la lista de cada uno. En cada lista puedes filtrar y descargar el Excel.</p>
+  </div>
+  <div class="actions">
+    <a class="btn btn-quiet" href="{{ url_for('web.downloads_page') }}">Para la unidad (descargas)</a>
+  </div>
+</div>
+
+{% if not loaded %}
+<p class="empty">No pudimos cargar los informes. Recarga la página en un momento.</p>
+{% else %}
+
+<section aria-labelledby="rep-packages" class="card">
+  <h2 id="rep-packages">Paquetes</h2>
+  <div class="grid grid-3 counters">
+    {{ counter(packages.waiting, "En portería sin reclamar", "", url_for("web.registry_packages", estado="pendiente"), "is-warn" if packages.overOrange else "") }}
+    {{ counter(packages.overOrange, "Pasaron " ~ packages.orangeHours ~ " horas", "Avisamos al residente", url_for("web.registry_packages", estado="pendiente"), "is-warn" if packages.overOrange else "") }}
+    {{ counter(packages.overRed, "Pasaron " ~ packages.redHours ~ " horas", "Urgentes", url_for("web.registry_packages", estado="pendiente"), "is-alert" if packages.overRed else "") }}
+    {{ counter(packages.delivered, "Entregados", "", url_for("web.registry_packages", estado="entregado")) }}
+  </div>
+</section>
+
+<section aria-labelledby="rep-visits" class="card">
+  <h2 id="rep-visits">Visitas</h2>
+  <div class="grid grid-3 counters">
+    {{ counter(visits.inside, "Adentro ahora", "", url_for("web.registry_visits")) }}
+    {{ counter(visits.enteredToday, "Entraron hoy", "", url_for("web.registry_visits")) }}
+    {{ counter(visits.pendingApproval, "Esperan respuesta", "", url_for("web.registry_visits")) }}
+  </div>
+</section>
+
+<section aria-labelledby="rep-vehicles" class="card">
+  <h2 id="rep-vehicles">Vehículos</h2>
+  <div class="grid grid-3 counters">
+    {{ counter(vehicles.visitorsInside, "Visitantes adentro", "", url_for("web.registry_vehicles"), "") }}
+    {{ counter(vehicles.visitorsOverdue, "Pasaron el tiempo máximo", "", url_for("web.registry_vehicles"), "is-alert" if vehicles.visitorsOverdue else "") }}
+    {{ counter(vehicles.residentsInside, "De residentes adentro", "De " ~ vehicles.residentsTotal ~ " registrados", url_for("web.registry_vehicles")) }}
+  </div>
+</section>
+
+<section aria-labelledby="rep-reservations" class="card">
+  <h2 id="rep-reservations">Reservas</h2>
+  <div class="grid grid-3 counters">
+    {{ counter(reservations.toApprove, "Por aprobar", "", url_for("web.reservations_list"), "is-warn" if reservations.toApprove else "") }}
+    {{ counter(reservations.today, "Confirmadas para hoy", "", url_for("web.reservations_day")) }}
+    {{ counter(reservations.upcomingApproved, "Aprobadas próximas", "", url_for("web.reservations_list", estado="aprobada")) }}
+  </div>
+</section>
+{% endif %}
+{% endblock %}

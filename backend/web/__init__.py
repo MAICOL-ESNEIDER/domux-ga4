@@ -44,6 +44,7 @@ def init_web(app):
         views_preferences,
         views_pqrs,
         views_registry,
+        views_reports,
         views_reservations,
         views_rules,
         views_search,

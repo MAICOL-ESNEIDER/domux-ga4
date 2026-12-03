@@ -75,7 +75,6 @@ class RolePermissionTests(unittest.TestCase):
             ("PUT", f"/api/visits/{self.visit.id}/decision", {"decision": "aprobada"}),
             ("GET", "/api/visits/qr/qr-permisos", None),
             ("POST", "/api/visits/qr/qr-permisos/entry", {"visitorName": "X"}),
-            ("POST", "/api/visits/qr-passes", {"days": 1, "maxPeople": 1}),
             ("GET", "/api/profile", None),
             ("GET", "/api/profile/unit", None),
         ]

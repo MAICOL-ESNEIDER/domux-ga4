@@ -29,6 +29,7 @@ MENU = (
         ("Comunicados", "web.announcements_list", "megaphone", "web.announcement"),
         ("Paquetería y visitas", "web.registry_packages", "package", "web.registry"),
         ("Notificaciones", "web.notifications_list", "bell", "web.notification"),
+        ("Informes", "web.reports_page", "file", "web.report"),
     )),
     ("Comunidad", (
         ("Usuarios", "web.users_list", "users", "web.user"),

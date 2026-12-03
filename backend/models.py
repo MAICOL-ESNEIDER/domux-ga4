@@ -1770,9 +1770,11 @@ class VisitQrPass(db.Model):
     label = db.Column(db.String(60), nullable=True)
     #: El residente lo guardó aparte para que no estorbe en su lista (solo se puede con QR que ya no sirven).
     archived = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())
+    #: La administración lo creó en nombre del residente («atención asistida»); null si lo creó el propio residente.
+    created_by_admin_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=True)
     created_at = db.Column(db.DateTime, default=utc_now, nullable=False)
 
-    resident = db.relationship("User")
+    resident = db.relationship("User", foreign_keys=[resident_id])
     visits = db.relationship("Visit", back_populates="qr_pass")
 
     # Cada línea de visitor_names es un visitante: «Nombre» o «Nombre<TAB>documento» (el documento lo
@@ -1843,6 +1845,7 @@ class VisitQrPass(db.Model):
         result = {
             "id": self.id,
             "residentId": self.resident_id,
+            "createdByAdministration": self.created_by_admin_id is not None,
             "label": self.label,
             "archived": bool(self.archived),
             "status": self.status(),
