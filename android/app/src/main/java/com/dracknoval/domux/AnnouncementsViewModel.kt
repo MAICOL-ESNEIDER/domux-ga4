@@ -85,11 +85,20 @@ class AnnouncementsViewModel : DomuxViewModel() {
         viewModelScope.launch { loadList(1) }
     }
 
-    private suspend fun loadList(page: Int, append: Boolean = false) {
+    /**
+     * Pone la lista al día sin barra de carga ni avisos de error (la usa la actualización automática).
+     * Si ya se bajó a otras páginas con «Ver más», no se toca la lista para no hacer perder el sitio.
+     */
+    fun refreshQuietly() {
+        if (_state.value.page.page > 1) return
+        viewModelScope.launch { loadList(1, quiet = true) }
+    }
+
+    private suspend fun loadList(page: Int, append: Boolean = false, quiet: Boolean = false) {
         val ticket = ++listTicket
-        _state.update { it.copy(loading = !append, loadingMore = append) }
+        if (!quiet) _state.update { it.copy(loading = !append, loadingMore = append) }
         val current = _state.value
-        val response = attempt("No se pudieron cargar los comunicados") {
+        val response = attempt("No se pudieron cargar los comunicados", onError = { if (!quiet) showError(it) }) {
             api.getAnnouncements(
                 auth(),
                 archived = if (current.archived) "true" else null,

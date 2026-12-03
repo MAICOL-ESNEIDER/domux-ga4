@@ -110,7 +110,8 @@ fun AnnouncementsScreen(
                     onOpen = { viewModel.markRead(it) },
                     onRetire = { retiring = it },
                     onLoadMore = { viewModel.loadMore() },
-                    onRefresh = { viewModel.refresh() }
+                    onRefresh = { viewModel.refresh() },
+                    onQuietRefresh = { viewModel.refreshQuietly() }
                 )
             }
         }
@@ -146,7 +147,8 @@ private fun AnnouncementList(
     onOpen: (Announcement) -> Unit,
     onRetire: (Announcement) -> Unit,
     onLoadMore: () -> Unit,
-    onRefresh: () -> Unit
+    onRefresh: () -> Unit,
+    onQuietRefresh: () -> Unit
 ) {
     var expandedId by rememberSaveable { mutableStateOf<Int?>(null) }
     val filtered = state.category != null || state.unreadOnly
@@ -190,6 +192,8 @@ private fun AnnouncementList(
         }
         // El ícono de recargar de la barra de arriba vuelve a pedir los comunicados.
         OnScreenRefresh(onRefresh)
+        // Se pone al día sola, en silencio (ver ScreenRefresh).
+        OnScreenAutoRefresh(onQuietRefresh)
         if (state.loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),

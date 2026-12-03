@@ -87,6 +87,8 @@ fun PqrsScreen(
     LaunchedEffect(Unit) { viewModel.start(targetResidentId) }
     // El ícono de recargar de la barra de arriba vuelve a pedir las PQRS.
     OnScreenRefresh { viewModel.refresh() }
+    // Se pone al día sola, en silencio (ver ScreenRefresh).
+    OnScreenAutoRefresh { viewModel.refreshQuietly() }
     LaunchedEffect(initialFilter) {
         if (initialFilter.isNotEmpty() && pqrsStates.any { it.second == initialFilter }) viewModel.setStatusFilter(initialFilter)
     }

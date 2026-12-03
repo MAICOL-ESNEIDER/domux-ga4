@@ -55,7 +55,11 @@ abstract class DomuxViewModel : ViewModel() {
         request: suspend () -> Response<T>
     ): Response<T>? {
         val response = callRaw(failure, onError, request) ?: return null
-        if (response.isSuccessful) return response
+        if (response.isSuccessful) {
+            // Una acción (no una consulta) salió bien: las listas a la vista se ponen al día solas.
+            if (response.raw().request().method() != "GET") ScreenRefresh.noteChange()
+            return response
+        }
         val body = response.errorBody()?.string()
         // Los textos legales cambiaron (o aún no se aceptan): la app vuelve a mostrar la pantalla «Acepto».
         if (response.code() == 403 && body?.contains("legalAcceptanceRequired") == true) {
