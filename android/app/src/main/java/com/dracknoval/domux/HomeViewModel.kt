@@ -112,6 +112,11 @@ class HomeViewModel : DomuxViewModel() {
         return fresh
     }
 
+    /** Solo los números y listas del inicio (la actualización automática después de una acción). */
+    suspend fun refreshSummary() {
+        refreshDashboard()
+    }
+
     private suspend fun refreshNotifications(): List<NotificationItem> {
         if (knownFor != Session.userId) {
             knownIds = null

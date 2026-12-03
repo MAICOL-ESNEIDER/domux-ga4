@@ -228,11 +228,16 @@ class ReservationsViewModel : DomuxViewModel() {
         viewModelScope.launch { loadReservations() }
     }
 
-    private suspend fun loadReservations() {
+    /** Pone la lista al día sin barra de carga ni avisos de error (la usa la actualización automática). */
+    fun refreshQuietly() {
+        viewModelScope.launch { loadReservations(quiet = true) }
+    }
+
+    private suspend fun loadReservations(quiet: Boolean = false) {
         val ticket = ++listTicket
-        _state.update { it.copy(loading = true) }
+        if (!quiet) _state.update { it.copy(loading = true) }
         val archived = _state.value.includeArchived
-        val response = attempt("No se pudieron cargar las reservas") {
+        val response = attempt("No se pudieron cargar las reservas", onError = { if (!quiet) showError(it) }) {
             api.getReservations(auth(), if (archived) "true" else null)
         }
         if (ticket != listTicket) return

@@ -63,29 +63,37 @@ class GuardActivityViewModel : DomuxViewModel() {
         _state.update { it.copy(message = "") }
     }
 
-    fun refresh() {
+    fun refresh() = load(quiet = false)
+
+    /** Pone el resumen al día sin barra de carga ni avisos de error (la usa la actualización automática). */
+    fun refreshQuietly() = load(quiet = true)
+
+    private fun load(quiet: Boolean) {
         viewModelScope.launch {
-            _state.update { it.copy(loading = true) }
+            if (!quiet) _state.update { it.copy(loading = true) }
             val today = colombiaToday()
-            val visits = attempt("No se pudieron cargar las visitas de hoy") {
+            val onError: (String) -> Unit = { if (!quiet) showError(it) }
+            val visits = attempt("No se pudieron cargar las visitas de hoy", onError) {
                 api.getVisitsSummary(auth(), dateFrom = today, pageSize = 50)
-            }?.body()?.visits.orEmpty()
-            val waiting = attempt("No se pudieron cargar los paquetes") {
+            }?.body()?.visits
+            val waiting = attempt("No se pudieron cargar los paquetes", onError) {
                 api.getPackagesSummary(auth(), status = "pendiente", pageSize = 50)
-            }?.body()?.packages.orEmpty()
-            val delivered = attempt("No se pudieron cargar los paquetes entregados") {
+            }?.body()?.packages
+            val delivered = attempt("No se pudieron cargar los paquetes entregados", onError) {
                 api.getPackagesSummary(auth(), status = "entregado", pageSize = 50)
-            }?.body()?.packages.orEmpty()
-            val vehicles = attempt("No se pudieron cargar los vehículos") {
+            }?.body()?.packages
+            val vehicles = attempt("No se pudieron cargar los vehículos", onError) {
                 api.getVehicleEntries(auth(), pageSize = 50)
-            }?.body()?.vehicleEntries.orEmpty()
+            }?.body()?.vehicleEntries
+            // Si algo falló en una actualización en silencio, se deja lo que ya se veía.
+            if (quiet && (visits == null || waiting == null || delivered == null || vehicles == null)) return@launch
             _state.update {
                 it.copy(
                     loading = false,
-                    visits = visits.filter { visit -> isToday(visit.enteredAt, today) || isToday(visit.exitedAt, today) },
-                    received = waiting.filter { item -> isToday(item.arrivedAt, today) },
-                    delivered = delivered.filter { item -> isToday(item.deliveredAt, today) },
-                    vehicles = vehicles.filter { entry -> isToday(entry.enteredAt, today) || isToday(entry.exitedAt, today) }
+                    visits = visits.orEmpty().filter { visit -> isToday(visit.enteredAt, today) || isToday(visit.exitedAt, today) },
+                    received = waiting.orEmpty().filter { item -> isToday(item.arrivedAt, today) },
+                    delivered = delivered.orEmpty().filter { item -> isToday(item.deliveredAt, today) },
+                    vehicles = vehicles.orEmpty().filter { entry -> isToday(entry.enteredAt, today) || isToday(entry.exitedAt, today) }
                 )
             }
         }
@@ -112,6 +120,7 @@ fun GuardActivityScreen(navController: NavController, viewModel: GuardActivityVi
             }
             if (state.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
             OnScreenRefresh { viewModel.refresh() }
+            OnScreenAutoRefresh { viewModel.refreshQuietly() }
 
             ActivitySection("Visitas que entraron o salieron (${state.visits.size})", state.visits.isEmpty(), "Hoy no ha entrado nadie.") {
                 state.visits.forEach { visit ->

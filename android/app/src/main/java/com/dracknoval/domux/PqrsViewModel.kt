@@ -117,11 +117,16 @@ class PqrsViewModel : DomuxViewModel() {
         viewModelScope.launch { loadList() }
     }
 
-    private suspend fun loadList() {
+    /** Pone la lista al día sin barra de carga ni avisos de error (la usa la actualización automática). */
+    fun refreshQuietly() {
+        viewModelScope.launch { loadList(quiet = true) }
+    }
+
+    private suspend fun loadList(quiet: Boolean = false) {
         val ticket = ++listTicket
-        _state.update { it.copy(loading = true) }
+        if (!quiet) _state.update { it.copy(loading = true) }
         val current = _state.value
-        val response = attempt("No se pudieron cargar las PQRS") {
+        val response = attempt("No se pudieron cargar las PQRS", onError = { if (!quiet) showError(it) }) {
             api.getPqrs(
                 auth(),
                 search = current.search.ifEmpty { null },
