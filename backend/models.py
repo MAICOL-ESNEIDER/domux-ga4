@@ -1697,7 +1697,18 @@ class Visit(db.Model):
             "residentName": self.resident.full_name if self.resident else None,
             "apartment": UNIT_PLACE_LABEL if self.for_unit else self.apartment,
             "registeredByName": self.guard.full_name if self.guard else None,
+            # Para que el guardia llame al residente mientras la visita espera su respuesta; solo se
+            # manda en las visitas a un apartamento que siguen pendientes y si el residente dejó teléfono.
+            "residentPhone": self.call_phone(),
         }
+
+    def call_phone(self):
+        """Teléfono del residente al que va la visita, solo mientras la autorización está pendiente."""
+        if self.for_unit or self.resident is None or self.resident.role == "ADMIN":
+            return None
+        if self.approval_status != "pendiente":
+            return None
+        return self.resident.phone or None
 
     @hybrid_property
     def apartment(self):

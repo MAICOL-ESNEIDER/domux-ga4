@@ -11322,6 +11322,7 @@ components:
       - residentName
       - apartment
       - registeredByName
+      - residentPhone
       properties:
         id:
           type: integer
@@ -11441,6 +11442,11 @@ components:
         expectedTime:
           type: string
           description: Hora en que llega (HH:MM)
+          nullable: true
+        residentPhone:
+          type: string
+          description: Teléfono del residente al que va la visita, para que el guardia lo llame. Solo viene mientras
+            la autorización está pendiente, en visitas a un apartamento y si el residente dejó su teléfono
           nullable: true
     VisitSummary:
       type: object

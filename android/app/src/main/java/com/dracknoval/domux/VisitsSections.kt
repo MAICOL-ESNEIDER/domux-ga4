@@ -1240,6 +1240,8 @@ fun qrDocumentProblem(document: String): String? =
  */
 @Composable
 private fun CallGuide(visit: Visit, busy: Boolean, onAuthorize: () -> Unit, onReject: () -> Unit) {
+    val context = LocalContext.current
+    val phone = callablePhone(visit)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text("¿El residente no responde en la app?", style = MaterialTheme.typography.labelLarge)
         Text(
@@ -1251,6 +1253,21 @@ private fun CallGuide(visit: Visit, busy: Boolean, onAuthorize: () -> Unit, onRe
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Button(onClick = onAuthorize, enabled = !busy) { Text("Sí autorizó") }
             TextButton(onClick = onReject, enabled = !busy) { Text("No autorizó") }
+            // Abre el marcador con el número del residente; no llama sola y no pide permiso de llamadas.
+            OutlinedButton(
+                onClick = { phone?.let { dialPortal(context, it) } },
+                enabled = phone != null
+            ) { Text("Llamar") }
+        }
+        if (phone == null) {
+            Text(
+                "Este residente no tiene teléfono registrado. Usa el citófono o el teléfono de la portería.",
+                style = MaterialTheme.typography.bodySmall
+            )
         }
     }
 }
+
+/** El teléfono al que se puede llamar para esta visita, o null si el residente no dejó uno. */
+fun callablePhone(visit: Visit): String? =
+    visit.residentPhone?.takeIf { phone -> phone.any { it.isDigit() } }
