@@ -24,6 +24,7 @@ from extensions import db
 from models import (
     MOVEMENT_TYPES,
     ParkingSpot,
+    User,
     Vehicle,
     VehicleMovement,
     Visit,
@@ -471,12 +472,37 @@ def search_resident_vehicles(text):
     return [resident_vehicle_dict(vehicle, last.get(vehicle.id)) for vehicle in vehicles]
 
 
-def register_resident_movement(plate_text, movement_type, guard):
+def resident_drivers(unit):
+    """Los residentes del apartamento del vehículo que pueden conducirlo: las cuentas de residente activas."""
+    if unit is None or unit.apartment_id is None:
+        return []
+    residents = (
+        User.query.filter_by(role="RESIDENT", is_active=True, apartment_id=unit.apartment_id)
+        .order_by(User.name, User.last_name, User.id)
+        .all()
+    )
+    return [{"id": resident.id, "name": resident.full_name} for resident in residents]
+
+
+def _driver_of(vehicle, driver_id):
+    """El residente que conduce, que debe ser del apartamento del vehículo; None si no se indicó."""
+    if driver_id is None:
+        return None
+    if not isinstance(driver_id, int) or isinstance(driver_id, bool):
+        raise ApiError("El conductor debe ser un residente válido.")
+    allowed = {item["id"]: item for item in resident_drivers(vehicle.unit)}
+    if driver_id not in allowed:
+        raise ApiError("El conductor debe ser un residente del apartamento al que pertenece el vehículo.")
+    return allowed[driver_id]
+
+
+def register_resident_movement(plate_text, movement_type, guard, driver_id=None):
     """Registra la entrada o la salida de un vehículo de residente con la hora del servidor.
 
     Devuelve (vehículo, movimiento, aviso). Si el movimiento repite el anterior
     (dos entradas seguidas, por ejemplo) se guarda igual, para no frenar la
-    portería, y el aviso se lo cuenta al guardia.
+    portería, y el aviso se lo cuenta al guardia. ``driver_id`` es el residente
+    del apartamento que lo conduce en ese momento (opcional).
     """
     plate = clean_plate(plate_text)
     if movement_type not in MOVEMENT_TYPES:
@@ -484,6 +510,7 @@ def register_resident_movement(plate_text, movement_type, guard):
     vehicle = Vehicle.query.filter_by(plate=plate, retired_at=None).first()
     if vehicle is None:
         raise ApiError(f"No hay un vehículo de residente con la placa {plate}.", 404)
+    driver = _driver_of(vehicle, driver_id)
     previous = _last_movements([vehicle.id]).get(vehicle.id)
     warning = None
     if previous is not None and previous.movement_type == movement_type:
@@ -491,8 +518,118 @@ def register_resident_movement(plate_text, movement_type, guard):
     elif previous is None and movement_type == "salida":
         warning = "El vehículo no tenía una entrada registrada; se guardó la salida de todas formas."
     movement = VehicleMovement(
-        vehicle_id=vehicle.id, plate=plate, movement_type=movement_type, registered_by=guard.id
+        vehicle_id=vehicle.id, plate=plate, movement_type=movement_type, registered_by=guard.id,
+        driver_id=driver["id"] if driver else None,
+        driver_name=driver["name"] if driver else None,
     )
     db.session.add(movement)
     db.session.flush()
     return vehicle, movement, warning
+
+
+# ---------------------------------------------------------------------------
+# Buscar una placa en «Registrar entrada» y registrar visitantes que llegan en vehículo
+# ---------------------------------------------------------------------------
+
+#: Largo de una placa colombiana completa (ABC123 o ABC12D): con menos la app no busca.
+PLATE_LENGTH = 6
+
+#: Cuánto tiempo sigue «esperando» un visitante registrado con su vehículo antes de dejar de mostrarse.
+ARRIVAL_WINDOW = timedelta(hours=24)
+
+#: Máximo de personas que se registran de una vez en el mismo vehículo.
+MAX_PEOPLE_PER_VEHICLE = 8
+
+
+def _waiting_visits(plate, now):
+    """Las visitas registradas con este vehículo que todavía no lo han hecho entrar."""
+    with_entry = db.session.query(VisitorVehicleEntry.visit_id).filter(VisitorVehicleEntry.plate == plate)
+    return (
+        Visit.query.filter(
+            Visit.vehicle_plate == plate,
+            Visit.exited_at.is_(None),
+            Visit.approval_status != "rechazada",
+            Visit.created_at >= now - ARRIVAL_WINDOW,
+            Visit.id.notin_(with_entry),
+        )
+        .order_by(Visit.id)
+        .all()
+    )
+
+
+def _waiting_visit_dict(visit):
+    return {
+        "id": visit.id,
+        "visitorName": visit.visitor_name,
+        "approvalStatus": visit.approval_status,
+        "residentName": visit.resident.full_name if visit.resident else None,
+        "apartment": visit.apartment,
+        "residentPhone": visit.resident.phone or None if visit.resident else None,
+        "vehicleType": visit.vehicle_type,
+        "vehicleSpotId": visit.vehicle_spot_id,
+        "vehicleWithoutSpot": bool(visit.vehicle_without_spot),
+    }
+
+
+def lookup_plate(plate_text):
+    """Qué es una placa para el guardia: de un residente, de un visitante que ya está adentro o esperando, o nueva.
+
+    ``kind`` dice cuál es el caso: «incompleta» (aún no tiene el largo de una placa), «residente» (trae el
+    vehículo y los residentes del apartamento que pueden conducirlo), «visitante_adentro» (trae la entrada
+    abierta, para registrar su salida), «visitante_esperando» (trae las personas ya registradas con ese
+    vehículo y su estado de autorización) o «nueva» (no está en ninguna parte: se registra al visitante).
+    """
+    plate = normalize_plate(plate_text) if isinstance(plate_text, str) else ""
+    result = {"plate": plate, "kind": "incompleta", "vehicle": None, "drivers": [], "entry": None,
+              "visitors": [], "known": None}
+    if len(plate) < PLATE_LENGTH:
+        return result
+    if validate_colombian_plate(plate) is not None:
+        raise ApiError("La placa debe tener formato colombiano, por ejemplo ABC123 o ABC12D.")
+    vehicle = Vehicle.query.filter_by(plate=plate, retired_at=None).first()
+    if vehicle is not None:
+        last = _last_movements([vehicle.id]).get(vehicle.id)
+        result.update(kind="residente", vehicle=resident_vehicle_dict(vehicle, last),
+                      drivers=resident_drivers(vehicle.unit))
+        return result
+    open_entry = VisitorVehicleEntry.query.filter_by(plate=plate, exited_at=None).first()
+    if open_entry is not None:
+        result.update(kind="visitante_adentro", entry=open_entry.to_dict(), known=known_visitor_plate(plate))
+        return result
+    waiting = _waiting_visits(plate, utc_now())
+    result["known"] = known_visitor_plate(plate)
+    if waiting:
+        result.update(kind="visitante_esperando", visitors=[_waiting_visit_dict(visit) for visit in waiting])
+    else:
+        result["kind"] = "nueva"
+    return result
+
+
+def arrival_vehicle(data):
+    """Valida el vehículo de un grupo de visitantes y devuelve lo que se anota en cada visita.
+
+    El vehículo entra de verdad cuando una de las visitas se autoriza (RN-010): aquí solo se guardan la placa,
+    el tipo y el parqueadero (o «sin parqueadero») que eligió el guardia, iguales para todas las personas.
+    """
+    plate = clean_plate(data.get("plate"))
+    if Vehicle.query.filter_by(plate=plate, retired_at=None).first() is not None:
+        raise ApiError(f"La placa {plate} es de un vehículo de residente: se registra su entrada, no como visitante.", 409)
+    if VisitorVehicleEntry.query.filter_by(plate=plate, exited_at=None).first() is not None:
+        raise ApiError(f"El vehículo {plate} ya figura adentro.", 409)
+    if _waiting_visits(plate, utc_now()):
+        raise ApiError(f"El vehículo {plate} ya tiene visitantes registrados esperando.", 409)
+    vehicle_type = _vehicle_type(data.get("vehicleType"))
+    without_spot = _flag(data.get("withoutSpot"), "withoutSpot")
+    spot_id = data.get("spotId")
+    if without_spot and spot_id is not None:
+        raise ApiError("Indica un parqueadero o que el vehículo entra sin parqueadero, no las dos cosas.")
+    if spot_id is not None:
+        spot = _chosen_spot(spot_id)
+        if spot.for_motos and vehicle_type != "moto":
+            raise ApiError(f"El parqueadero {spot.code} es para motos: elige otro para el carro.")
+    return {
+        "vehicle_plate": plate,
+        "vehicle_type": vehicle_type,
+        "vehicle_spot_id": spot_id,
+        "vehicle_without_spot": without_spot,
+    }

@@ -6551,6 +6551,10 @@ paths:
                   enum:
                   - entrada
                   - salida
+                driverId:
+                  type: integer
+                  description: Residente del apartamento del vehículo que lo conduce (opcional)
+                  minimum: 1
       responses:
         '201':
           description: Movimiento registrado
@@ -7468,6 +7472,251 @@ paths:
                         type: integer
                       all:
                         type: integer
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/vehicle-arrivals:
+    post:
+      tags:
+      - Vehículos
+      summary: Registrar a varias personas que llegan en el mismo vehículo
+      description: |-
+        **Quién puede usarla:** Solo portería.
+
+        Cada persona queda como una visita del residente, pendiente de su autorización, y todas comparten la placa, el tipo de vehículo y el parqueadero (o «sin parqueadero») que eligió el guardia. Si una persona no es válida no se guarda ninguna. Se avisa una sola vez al residente. El vehículo entra con `POST /api/vehicle-entries` cuando una de las visitas esté autorizada. La placa no puede ser de un vehículo de residente, ni estar ya adentro, ni tener ya visitantes esperando.
+      operationId: securityRegisterVehicleArrival
+      x-endpoint: security.register_vehicle_arrival
+      x-roles:
+      - GUARD
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - plate
+              - residentId
+              - people
+              properties:
+                plate:
+                  type: string
+                  description: Placa colombiana, por ejemplo ABC123 o ABC12D
+                vehicleType:
+                  type: string
+                  description: Si no se envía, es un carro
+                  enum:
+                  - carro
+                  - moto
+                residentId:
+                  type: integer
+                  description: Residente al que visitan
+                  minimum: 1
+                spotId:
+                  type: integer
+                  description: Parqueadero de visitantes elegido; si no se envía, se asigna el primero libre al entrar
+                  minimum: 1
+                withoutSpot:
+                  type: boolean
+                  description: El vehículo entra sin parqueadero. No se puede enviar junto con `spotId`
+                people:
+                  type: array
+                  description: Las personas que llegan en el vehículo (de 1 a 8)
+                  minItems: 1
+                  maxItems: 8
+                  items:
+                    type: object
+                    required:
+                    - visitorName
+                    properties:
+                      visitorName:
+                        type: string
+                      type:
+                        type: string
+                        description: Si no se envía, es «visitante»
+                        enum:
+                        - visitante
+                        - domiciliario
+                        - contratista
+                      visitorDocument:
+                        type: string
+                        maxLength: 40
+                      documentRefused:
+                        type: boolean
+                      mediaConsent:
+                        type: boolean
+                      description:
+                        type: string
+                      expectedStayMinutes:
+                        type: integer
+      responses:
+        '201':
+          description: Visitantes registrados
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - message
+                - visits
+                properties:
+                  message:
+                    type: string
+                  visits:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Visit'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/vehicle-entries/lookup:
+    get:
+      tags:
+      - Vehículos
+      summary: Saber qué es una placa al registrar una entrada
+      description: |-
+        **Quién puede usarla:** Solo portería.
+
+        Con la placa completa dice si es de un residente (y trae los residentes del apartamento que pueden conducirlo), de un visitante que ya está adentro, de visitantes registrados que esperan, o si es nueva. Con menos caracteres que una placa responde `incompleta`.
+      operationId: vehiclesLookupPlate
+      x-endpoint: vehicles.lookup_plate
+      x-roles:
+      - GUARD
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: plate
+        in: query
+        required: true
+        description: La placa que se está escribiendo
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Lo que se sabe de la placa
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - plate
+                - kind
+                - vehicle
+                - drivers
+                - entry
+                - visitors
+                - known
+                properties:
+                  plate:
+                    type: string
+                  kind:
+                    type: string
+                    enum:
+                    - incompleta
+                    - residente
+                    - visitante_adentro
+                    - visitante_esperando
+                    - nueva
+                  vehicle:
+                    allOf:
+                    - $ref: '#/components/schemas/ResidentVehicle'
+                    nullable: true
+                    description: Solo si la placa es de un residente
+                  drivers:
+                    type: array
+                    description: Residentes activos del apartamento del vehículo
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - name
+                      properties:
+                        id:
+                          type: integer
+                        name:
+                          type: string
+                  entry:
+                    allOf:
+                    - $ref: '#/components/schemas/VisitorVehicleEntry'
+                    nullable: true
+                    description: La entrada abierta, si es un visitante que está adentro
+                  visitors:
+                    type: array
+                    description: Personas ya registradas con ese vehículo que todavía no entra
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - visitorName
+                      - approvalStatus
+                      - residentName
+                      - apartment
+                      - residentPhone
+                      - vehicleType
+                      - vehicleSpotId
+                      - vehicleWithoutSpot
+                      properties:
+                        id:
+                          type: integer
+                        visitorName:
+                          type: string
+                        approvalStatus:
+                          type: string
+                          enum:
+                          - pendiente
+                          - aprobada
+                        residentName:
+                          type: string
+                          nullable: true
+                        apartment:
+                          type: string
+                          nullable: true
+                        residentPhone:
+                          type: string
+                          nullable: true
+                        vehicleType:
+                          type: string
+                          nullable: true
+                        vehicleSpotId:
+                          type: integer
+                          nullable: true
+                        vehicleWithoutSpot:
+                          type: boolean
+                  known:
+                    type: object
+                    nullable: true
+                    description: Lo que se sabe si la placa de visitante ya había entrado antes
+                    properties:
+                      plate:
+                        type: string
+                      vehicleType:
+                        type: string
+                      visitorName:
+                        type: string
+                        nullable: true
+                      residentName:
+                        type: string
+                        nullable: true
+                      apartment:
+                        type: string
+                        nullable: true
+                      times:
+                        type: integer
+                      lastEnteredAt:
+                        type: string
+                        nullable: true
         '400':
           $ref: '#/components/responses/BadRequest'
         '401':
@@ -11323,6 +11572,10 @@ components:
       - apartment
       - registeredByName
       - residentPhone
+      - vehiclePlate
+      - vehicleType
+      - vehicleSpotId
+      - vehicleWithoutSpot
       properties:
         id:
           type: integer
@@ -11448,6 +11701,23 @@ components:
           description: Teléfono del residente al que va la visita, para que el guardia lo llame. Solo viene mientras
             la autorización está pendiente, en visitas a un apartamento y si el residente dejó su teléfono
           nullable: true
+        vehiclePlate:
+          type: string
+          description: Placa del vehículo con el que llegó, si se registró desde «Vehículos»
+          nullable: true
+        vehicleType:
+          type: string
+          nullable: true
+          enum:
+          - carro
+          - moto
+        vehicleSpotId:
+          type: integer
+          description: Parqueadero que eligió el guardia para el vehículo
+          nullable: true
+        vehicleWithoutSpot:
+          type: boolean
+          description: El vehículo entra sin parqueadero
     VisitSummary:
       type: object
       description: Fila de la lista liviana de visitas (view=summary).
@@ -12020,6 +12290,8 @@ components:
       - type
       - createdAt
       - registeredByName
+      - driverId
+      - driverName
       properties:
         id:
           type: integer
@@ -12027,6 +12299,13 @@ components:
           type: integer
         plate:
           type: string
+        driverId:
+          type: integer
+          description: Residente que conducía, si el guardia lo anotó
+          nullable: true
+        driverName:
+          type: string
+          nullable: true
         type:
           type: string
           enum:

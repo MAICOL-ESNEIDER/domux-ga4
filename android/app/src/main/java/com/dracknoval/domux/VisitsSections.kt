@@ -1254,7 +1254,7 @@ private fun CallGuide(visit: Visit, busy: Boolean, onAuthorize: () -> Unit, onRe
             Button(onClick = onAuthorize, enabled = !busy) { Text("Sí autorizó") }
             TextButton(onClick = onReject, enabled = !busy) { Text("No autorizó") }
             // Abre el marcador con el número del residente; no llama sola y no pide permiso de llamadas.
-            OutlinedButton(
+            TextButton(
                 onClick = { phone?.let { dialPortal(context, it) } },
                 enabled = phone != null
             ) { Text("Llamar") }

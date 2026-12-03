@@ -69,6 +69,17 @@ def known_visitor_plate():
     return jsonify({"known": found})
 
 
+@bp.get("/vehicle-entries/lookup")
+@token_required
+@role_required("GUARD")
+def lookup_plate():
+    """Qué es una placa: de un residente (con los residentes del apartamento), de un visitante o nueva.
+
+    Es lo que consulta «Registrar entrada» al escribir la placa; ver ``vehicle_service.lookup_plate``.
+    """
+    return jsonify(vehicles.lookup_plate(request.args.get("plate")))
+
+
 @bp.get("/vehicle-entries")
 @token_required
 @role_required("GUARD", "ADMIN")
@@ -116,7 +127,7 @@ def search_resident_vehicles():
 def register_resident_movement(plate):
     data = json_object()
     vehicle, movement, warning = vehicles.register_resident_movement(
-        plate, data.get("type"), g.current_user
+        plate, data.get("type"), g.current_user, data.get("driverId")
     )
     save_changes()
     body = {
