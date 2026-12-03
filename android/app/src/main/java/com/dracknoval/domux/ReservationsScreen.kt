@@ -90,6 +90,8 @@ fun ReservationsScreen(
     LaunchedEffect(Unit) { viewModel.start() }
     // El ícono de recargar de la barra de arriba vuelve a pedir las reservas.
     OnScreenRefresh { viewModel.refresh() }
+    // Se pone al día sola, en silencio (ver ScreenRefresh).
+    OnScreenAutoRefresh { viewModel.refreshQuietly() }
     LaunchedEffect(targetResidentId) {
         if (targetResidentId != null) viewModel.useResident(targetResidentId)
     }

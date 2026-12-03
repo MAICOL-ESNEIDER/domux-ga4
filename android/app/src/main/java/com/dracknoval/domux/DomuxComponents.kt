@@ -10,6 +10,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -40,6 +42,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -640,6 +645,8 @@ fun DomuxScreenScaffold(
             if (showMenu && !wide) DomuxBottomBar(destinations, selected, navController)
         },
     ) { innerPadding ->
+        // Las listas y los números de la pantalla a la vista se actualizan solos (ver [AutoRefreshDriver]).
+        if (showMenu) AutoRefreshDriver()
         if (showMenu && wide) {
             Row(Modifier.fillMaxSize()) {
                 DomuxRail(destinations, selected, navController, Modifier.padding(top = innerPadding.calculateTopPadding()))
@@ -721,6 +728,39 @@ private fun DomuxRail(
                     unselectedTextColor = DomuxColor.TextMuted
                 )
             )
+        }
+    }
+}
+
+
+/** Cada cuánto se actualiza sola la pantalla a la vista (45 segundos). */
+private const val AUTO_REFRESH_MS = 45_000L
+
+/**
+ * Pone al día en silencio la lista a la vista, sin que nadie lo pida: cada 45 segundos y poco después de
+ * que una acción salga bien (guardar, entregar, escanear...). Se detiene mientras la app no está a la vista
+ * y mientras el teclado está abierto: así nunca se pierde lo que alguien está escribiendo ni se mueve la pantalla.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AutoRefreshDriver() {
+    val typing = WindowInsets.isImeVisible
+    val latestTyping by rememberUpdatedState(typing)
+    val lifecycleOwner = LocalLifecycleOwner.current
+    LaunchedEffect(lifecycleOwner) {
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                delay(AUTO_REFRESH_MS)
+                if (!latestTyping) ScreenRefresh.runSilent()
+            }
+        }
+    }
+    val tick = ScreenRefresh.changeTick
+    LaunchedEffect(tick) {
+        if (tick > 0) {
+            // Una pausa corta: deja que la pantalla termine su propia recarga y se junten varias acciones seguidas.
+            delay(700)
+            if (!latestTyping) ScreenRefresh.runSilent()
         }
     }
 }

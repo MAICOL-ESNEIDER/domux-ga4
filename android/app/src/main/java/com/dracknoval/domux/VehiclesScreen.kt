@@ -106,6 +106,7 @@ fun VehiclesScreen(
                     state = state,
                     isGuard = isGuard,
                     onRefresh = { viewModel.refreshBoard() },
+                    onQuietRefresh = { viewModel.refreshQuietly() },
                     onExit = { pendingExit = it }
                 )
 
@@ -133,6 +134,7 @@ fun VehiclesScreen(
                     onFilter = { inside, overdue -> viewModel.setEntriesFilter(inside, overdue) },
                     onPlate = { viewModel.setEntriesPlate(it) },
                     onRefresh = { viewModel.refreshEntries() },
+                    onQuietRefresh = { viewModel.refreshQuietly() },
                     onLoadMore = { viewModel.loadMoreEntries() },
                     onExit = { pendingExit = it }
                 )
@@ -196,11 +198,14 @@ private fun SpotBoardSection(
     state: VehiclesUiState,
     isGuard: Boolean,
     onRefresh: () -> Unit,
+    onQuietRefresh: () -> Unit,
     onExit: (VisitorVehicleEntryData) -> Unit
 ) {
     val board = state.board
     // El ícono de recargar de la barra de arriba vuelve a pedir el tablero de parqueaderos.
     OnScreenRefresh(onRefresh)
+    // Se pone al día sola, en silencio (ver ScreenRefresh).
+    OnScreenAutoRefresh(onQuietRefresh)
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
         // Deja libre abajo el sitio del botón redondo «+ Nuevo».
@@ -686,6 +691,7 @@ private fun VehicleHistorySection(
     onFilter: (insideOnly: Boolean, overdueOnly: Boolean) -> Unit,
     onPlate: (String) -> Unit,
     onRefresh: () -> Unit,
+    onQuietRefresh: () -> Unit,
     onLoadMore: () -> Unit,
     onExit: (VisitorVehicleEntryData) -> Unit
 ) {
@@ -727,6 +733,7 @@ private fun VehicleHistorySection(
         }
         // El ícono de recargar de la barra de arriba vuelve a pedir el historial.
         OnScreenRefresh(onRefresh)
+        OnScreenAutoRefresh(onQuietRefresh)
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             // Deja libre abajo el sitio del botón redondo «+ Nuevo».
