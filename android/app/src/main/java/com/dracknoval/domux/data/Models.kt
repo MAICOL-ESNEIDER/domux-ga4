@@ -718,7 +718,9 @@ data class CreateVisitQrPassRequest(
     // Cada persona con nombre y apellido y su documento: la portería lo compara al llegar.
     val visitors: List<QrVisitor>? = null,
     // Si vienen en vehículo (opcional).
-    val vehicle: QrVehicle? = null
+    val vehicle: QrVehicle? = null,
+    // Solo la administración: el residente a cuyo nombre se crea el QR («Ayudar a un residente»).
+    val residentId: Int? = null
 )
 data class QrVisitor(val name: String, val document: String? = null)
 data class VisitQrPassResponse(val qrPass: VisitQrPass?)
@@ -814,7 +816,9 @@ data class AdminSummaryCounts(
     val unreadNotifications: Int = 0,
     // Vehículos de visitantes adentro y los que ya pasaron el tiempo máximo de parqueo.
     val visitorVehiclesInside: Int = 0,
-    val visitorVehiclesOverdue: Int = 0
+    val visitorVehiclesOverdue: Int = 0,
+    // Visitas que vienen a la administración o a la unidad y esperan su decisión.
+    val visitsAwaitingAdmin: Int = 0
 )
 data class AdminUrgentPqrs(
     val id: Int,

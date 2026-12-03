@@ -107,7 +107,7 @@ class NovedadesDeLaVersionTest {
         como(Roles.ADMINISTRACION)
         assertEquals(
             listOf(
-                "Comunicados", "Vehículos", "Usuarios", "Documentos", "Estructura de la unidad", "Reglas de la unidad", "Datos de la unidad y zonas", "Notificaciones",
+                "Comunicados", "Ayudar a un residente", "Informes", "Vehículos", "Usuarios", "Documentos", "Estructura de la unidad", "Reglas de la unidad", "Datos de la unidad y zonas", "Notificaciones",
                 "Preferencias", "Legal y privacidad"
             ),
             moreDestinations().map { it.label }

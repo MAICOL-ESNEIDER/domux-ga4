@@ -10,7 +10,7 @@ from datetime import timedelta
 
 from sqlalchemy.orm import joinedload, load_only
 
-from models import Notification, PackageItem, Pqrs, Reservation, User
+from models import Notification, PackageItem, Pqrs, Reservation, User, Visit
 from services.alert_service import run_alerts
 from services.pqrs_rules import RED, RUNNING_STATUSES, YELLOW, pqrs_semaphore
 from services.reservation_service import PENDING_RESERVATION_STATUSES
@@ -117,6 +117,19 @@ def _unclaimed_packages(rules):
     return sum(1 for alert in alerts if alert), sum(1 for alert in alerts if alert == "rojo")
 
 
+def visits_awaiting_admin():
+    """Cuántas visitas esperan la decisión de la administración (las que vienen a ella o a la unidad).
+
+    El guardia registra esas visitas a nombre de una cuenta de administración (no tienen residente), y
+    la administración las autoriza o rechaza.
+    """
+    return (
+        Visit.query.join(User, Visit.resident_id == User.id)
+        .filter(User.role == "ADMIN", Visit.approval_status == "pendiente")
+        .count()
+    )
+
+
 def admin_summary(admin):
     """El resumen de lo pendiente que ve la administración en su inicio."""
     # Las alertas de vehículos y visitas se generan al consultar: así el contador de avisos
@@ -145,6 +158,7 @@ def admin_summary(admin):
             "unreadNotifications": unread,
             "visitorVehiclesInside": vehicles_inside,
             "visitorVehiclesOverdue": vehicles_overdue,
+            "visitsAwaitingAdmin": visits_awaiting_admin(),
         },
         "urgentPqrs": pqrs_rows,
         "pendingReservations": reservation_rows,

@@ -193,6 +193,8 @@ class MainActivity : ComponentActivity() {
                         }
                         composable("notifications") { NotificationsScreen(navController) }
                         composable("documents") { DocumentsScreen(navController) }
+                        composable("reports") { ReportsScreen(navController) }
+                        composable("assist") { AssistScreen(navController) }
                         composable("unitRules") { UnitRulesScreen(navController) }
                         composable("unitAndZones") { UnitAndZonesScreen(navController) }
                         // Documentos legales (públicos): sin «slug» es la lista; con «slug», el texto de ese documento.

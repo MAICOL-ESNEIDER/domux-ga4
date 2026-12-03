@@ -50,6 +50,25 @@ class VisitDestinationTests(unittest.TestCase):
         body.update(fields)
         return self.client.post("/api/visits", json=body, headers=self.auth(self.guard))
 
+    def test_the_admin_summary_and_the_reports_count_the_visits_waiting_for_the_administration(self):
+        def waiting():
+            counts = self.client.get("/api/admin/summary", headers=self.auth(self.admin)).get_json()["counts"]
+            overview = self.client.get("/api/admin/reports/overview", headers=self.auth(self.admin)).get_json()
+            return counts["visitsAwaitingAdmin"], overview["visits"]["awaitingAdmin"]
+
+        self.assertEqual(waiting(), (0, 0))
+        # Una visita a un residente espera al residente, no a la administración.
+        self.register(residentId=self.resident.id)
+        self.assertEqual(waiting(), (0, 0))
+        first = self.register(destination="administracion").get_json()["visit"]
+        self.register(destination="unidad", visitorName="Técnico del ascensor", type="contratista")
+        self.assertEqual(waiting(), (2, 2))
+        decided = self.client.put(
+            f"/api/visits/{first['id']}/decision", json={"decision": "aprobada"}, headers=self.auth(self.admin)
+        )
+        self.assertEqual(decided.status_code, 200, decided.get_json())
+        self.assertEqual(waiting(), (1, 1))
+
     def test_a_visit_to_a_resident_is_still_the_default(self):
         response = self.register(residentId=self.resident.id)
         self.assertEqual(response.status_code, 201)

@@ -21,6 +21,8 @@
 {% set pqrs_link = url_for("web.pqrs_list") if page_exists("web.pqrs_list") else None %}
 {% set reservations_link = url_for("web.reservations_list") if page_exists("web.reservations_list") else None %}
 {% set packages_link = url_for("web.registry_packages", estado="pendiente") if page_exists("web.registry_packages") else None %}
+{% set visits_link = url_for("web.registry_visits") if page_exists("web.registry_visits") else None %}
+{% set vehicles_link = url_for("web.registry_vehicles") if page_exists("web.registry_vehicles") else None %}
 
 <section aria-label="Resumen de pendientes" class="grid grid-3 counters">
   {{ counter(
@@ -36,6 +38,14 @@
        counts.packagesOver48, "Paquetes con más de " ~ package_alert_hours("naranja") ~ " horas",
        (plural(counts.packagesOver72, "lleva", "llevan") ~ " más de " ~ package_alert_hours("rojo") ~ " horas") if counts.packagesOver72 else "Sin reclamar en portería",
        packages_link, "is-alert" if counts.packagesOver72 else ("is-warn" if counts.packagesOver48 else "")) }}
+  {{ counter(
+       counts.visitsAwaitingAdmin, "Visitas por autorizar",
+       "Vienen a la administración o a la unidad" if counts.visitsAwaitingAdmin else "Ninguna esperando",
+       visits_link, "is-warn" if counts.visitsAwaitingAdmin else "") }}
+  {{ counter(
+       counts.visitorVehiclesInside, "Vehículos de visitantes adentro",
+       (plural(counts.visitorVehiclesOverdue, "pasó", "pasaron") ~ " el tiempo máximo") if counts.visitorVehiclesOverdue else "Dentro del tiempo",
+       vehicles_link, "is-alert" if counts.visitorVehiclesOverdue else "") }}
 </section>
 
 <section class="card" aria-labelledby="urgent-pqrs">

@@ -30,6 +30,7 @@ MENU = (
         ("Paquetería y visitas", "web.registry_packages", "package", "web.registry"),
         ("Notificaciones", "web.notifications_list", "bell", "web.notification"),
         ("Informes", "web.reports_page", "file", "web.report"),
+        ("Ayudar a un residente", "web.assist_page", "users", "web.assist"),
     )),
     ("Comunidad", (
         ("Usuarios", "web.users_list", "users", "web.user"),

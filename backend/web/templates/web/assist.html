@@ -1,0 +1,76 @@
+{% extends "web/base.html" %}
+{% from "web/_forms.html" import field, select %}
+{% set page_title = "Ayudar a un residente" %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Ayudar a un residente</h1>
+    <p>Úsalo cuando un residente no puede hacerlo solo: llegó a la administración o llamó por teléfono. Lo que hagas queda anotado como atención asistida, hecha por la administración, y el residente recibe un aviso en la app. No se guarda el motivo.</p>
+  </div>
+</div>
+
+<form method="get" action="{{ url_for('web.assist_page') }}" class="card form-narrow" aria-label="Elegir al residente">
+  {{ select("residente", "Residente", resident_options, value=resident.id if resident else "", required=True,
+            blank="Elige un residente", help="Solo aparecen los residentes con la cuenta activa.") }}
+  <div class="form-actions">
+    <button type="submit" class="btn">Elegir</button>
+  </div>
+</form>
+
+{% if resident %}
+<p><span class="badge">Atención asistida</span> Ayudando a <strong>{{ resident.fullName }}</strong>{% if resident.apartment %} · {{ resident.apartment }}{% endif %}</p>
+
+<section class="card form-narrow" aria-labelledby="assist-reservation">
+  <h2 id="assist-reservation">Reservar una zona</h2>
+  <form method="get" action="{{ url_for('web.assist_page') }}">
+    <input type="hidden" name="residente" value="{{ resident.id }}">
+    {{ select("zona", "Zona común", zone_options, value=area or "", required=True, blank="Elige una zona") }}
+    {{ field("fecha", "Día", day, type="date", required=True) }}
+    <div class="form-actions"><button type="submit" class="btn btn-outline">Ver horarios libres</button></div>
+  </form>
+  {% if availability %}
+    {% if availability.closed %}
+    <p class="help">Esa zona está cerrada ese día{% if availability.zoneClosedReason %}: {{ availability.zoneClosedReason }}{% endif %}.</p>
+    {% else %}
+    {% if slot_options %}
+    <form method="post" action="{{ url_for('web.assist_reservation') }}">
+      {{ csrf_input() }}
+      <input type="hidden" name="residentId" value="{{ resident.id }}">
+      <input type="hidden" name="commonAreaId" value="{{ area }}">
+      <input type="hidden" name="date" value="{{ day }}">
+      {{ select("timeSlot", "Horario libre", slot_options, required=True) }}
+      {{ field("attendees", "Personas (opcional)", "", type="number", extra={"min": 1}) }}
+      <div class="form-actions"><button type="submit" class="btn">Reservar a nombre del residente</button></div>
+    </form>
+    {% else %}
+    <p class="help">No quedan horarios libres ese día.</p>
+    {% endif %}
+    {% endif %}
+  {% endif %}
+</section>
+
+<section class="card form-narrow" aria-labelledby="assist-pqrs">
+  <h2 id="assist-pqrs">Crear una PQRS</h2>
+  <p>Abre el formulario de PQRS con el residente ya elegido.</p>
+  <a class="btn btn-outline" href="{{ url_for('web.pqrs_new', residente=resident.id) }}">Crear una PQRS a su nombre</a>
+</section>
+
+<section class="card form-narrow" aria-labelledby="assist-qr">
+  <h2 id="assist-qr">Crear un QR de visitas</h2>
+  <p>Hasta {{ qr_rows|length }} personas. La portería verifica el nombre y el documento de cada una. El código le llega al residente en la app.</p>
+  <form method="post" action="{{ url_for('web.assist_qr') }}">
+    {{ csrf_input() }}
+    <input type="hidden" name="residentId" value="{{ resident.id }}">
+    {{ field("label", "Nombre del QR (opcional)", "", maxlength=60) }}
+    {{ field("validFrom", "Válido desde", "", type="date", required=True) }}
+    {{ field("validUntil", "Válido hasta", "", type="date", required=True) }}
+    {% for index in qr_rows %}
+    {{ field("name_" ~ index, "Persona " ~ index ~ ": nombre y apellido", "", maxlength=120, required=(index == 1)) }}
+    {{ field("document_" ~ index, "Persona " ~ index ~ ": documento", "", maxlength=15, required=(index == 1), help="Cédula, tarjeta de identidad o pasaporte." if index == 1 else "") }}
+    {% endfor %}
+    <div class="form-actions"><button type="submit" class="btn">Crear el QR a nombre del residente</button></div>
+  </form>
+</section>
+{% endif %}
+{% endblock %}

@@ -606,11 +606,12 @@ paths:
                       total: {type: integer}
                   visits:
                     type: object
-                    required: [inside, enteredToday, pendingApproval, total]
+                    required: [inside, enteredToday, pendingApproval, awaitingAdmin, total]
                     properties:
                       inside: {type: integer, description: Visitas adentro ahora}
                       enteredToday: {type: integer}
                       pendingApproval: {type: integer}
+                      awaitingAdmin: {type: integer, description: De las que esperan respuesta, las que decide la administración}
                       total: {type: integer}
                   vehicles:
                     type: object
@@ -4399,13 +4400,12 @@ paths:
       - Paquetes
       summary: Ver de qué paquete es un código de entrega
       description: |-
-        **Quién puede usarla:** Solo administración, portería.
+        **Quién puede usarla:** Solo portería.
 
         El guardia escanea el QR o, si el QR no se puede leer, escribe el PIN de 6 dígitos y ve el paquete. Tras 5 PIN errados en 10 minutos, la búsqueda por PIN de esa cuenta se pausa (429). El código viaja en el cuerpo y no en la dirección para que no quede en los registros del servidor.
       operationId: securityLookupPackagePickupCode
       x-endpoint: security.lookup_package_pickup_code
       x-roles:
-      - ADMIN
       - GUARD
       security:
       - bearerAuth: []
@@ -12111,6 +12111,9 @@ components:
             visitorVehiclesOverdue:
               type: integer
               description: Vehículos de visitantes que pasaron el tiempo máximo de parqueo
+            visitsAwaitingAdmin:
+              type: integer
+              description: Visitas que vienen a la administración o a la unidad y esperan su decisión
         urgentPqrs:
           type: array
           items:

@@ -35,6 +35,8 @@ private val Notifications = DomuxDestination("Notificaciones", "notifications", 
 private val Preferences = DomuxDestination("Preferencias", "preferences", R.drawable.ic_settings)
 private val Legal = DomuxDestination("Legal y privacidad", "legal", R.drawable.ic_description)
 private val Documents = DomuxDestination("Documentos", "documents", R.drawable.ic_folder)
+private val Reports = DomuxDestination("Informes", "reports", R.drawable.ic_description)
+private val Assist = DomuxDestination("Ayudar a un residente", "assist", R.drawable.ic_group)
 
 /** Los botones principales del rol que tiene la sesión. */
 fun mainDestinations(): List<DomuxDestination> = when {
@@ -65,6 +67,8 @@ fun mainDestinations(): List<DomuxDestination> = when {
 fun moreDestinations(): List<DomuxDestination> = when {
     Session.isAdmin -> listOf(
         Announcements,
+        Assist,
+        Reports,
         Vehicles,
         DomuxDestination("Usuarios", "createUser", R.drawable.ic_group),
         Documents,

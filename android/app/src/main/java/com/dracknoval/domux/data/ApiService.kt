@@ -630,6 +630,10 @@ interface ApiService {
 
     // --- Listas livianas para el inicio de cada rol (sin fotos ni conversaciones) ---
 
+    // Los números de la pantalla «Informes»: paquetes, visitas, vehículos y reservas.
+    @GET("api/admin/reports/overview")
+    suspend fun getReportsOverview(@Header("Authorization") auth: String): Response<ReportsOverview>
+
     // Lo pendiente de hoy para la administración: contadores, PQRS urgentes y reservas por aprobar (HU-081).
     @GET("api/admin/summary")
     suspend fun getAdminSummary(@Header("Authorization") auth: String): Response<AdminSummaryResponse>
