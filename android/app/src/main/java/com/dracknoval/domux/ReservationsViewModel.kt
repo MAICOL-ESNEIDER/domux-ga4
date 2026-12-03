@@ -4,12 +4,15 @@ import androidx.lifecycle.viewModelScope
 import com.dracknoval.domux.data.AddReservationMessageRequest
 import com.dracknoval.domux.data.CommonArea
 import com.dracknoval.domux.data.CreateReservationRequest
+import com.dracknoval.domux.data.DayReservation
+import com.dracknoval.domux.data.JoinWaitlistRequest
 import com.dracknoval.domux.data.Reservation
 import com.dracknoval.domux.data.ReservationAvailabilityResponse
 import com.dracknoval.domux.data.ResidentSummary
 import com.dracknoval.domux.data.RetrofitClient
 import com.dracknoval.domux.data.Session
 import com.dracknoval.domux.data.UpdateReservationStatusRequest
+import com.dracknoval.domux.data.WaitlistEntry
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -38,7 +41,12 @@ data class ReservationsUiState(
     val message: String = "",
     val messageIsError: Boolean = false,
     // Sube cada vez que el servidor acepta una reserva; el formulario lo mira para limpiarse.
-    val created: Int = 0
+    val created: Int = 0,
+    // Horarios ocupados que el residente espera, y las reservas confirmadas de hoy (portería y administración).
+    val waitlist: List<WaitlistEntry> = emptyList(),
+    val dayDate: String = "",
+    val dayReservations: List<DayReservation> = emptyList(),
+    val dayLoading: Boolean = false
 ) {
     /** La zona que se está reservando. */
     val area: CommonArea?
@@ -137,6 +145,59 @@ class ReservationsViewModel : DomuxViewModel() {
         started = true
         refresh()
         loadAreas()
+        if (Session.isResident) loadWaitlist()
+        if (Session.isGuard || Session.isAdmin) loadDay(null)
+    }
+
+    // --- Lista de espera y reservas del día ---------------------------------------------------------
+
+    fun loadWaitlist() {
+        viewModelScope.launch {
+            val response = attempt("No se pudo cargar tu lista de espera") { api.getWaitlist(auth()) } ?: return@launch
+            _state.update { it.copy(waitlist = response.body()?.waitlist.orEmpty()) }
+        }
+    }
+
+    /** Pide que le avisen si el horario ocupado [slot] del día elegido se libera. */
+    fun joinWaitlist(slot: String) {
+        val current = _state.value
+        val areaId = current.areaId ?: return
+        if (current.date.isBlank()) return
+        viewModelScope.launch {
+            val response = withBusy {
+                attempt("No se pudo anotar en la lista de espera") {
+                    api.joinWaitlist(auth(), JoinWaitlistRequest(areaId, current.date, slot))
+                }
+            } ?: return@launch
+            showSuccess(response.body()?.message ?: "Quedaste en la lista de espera.")
+            loadWaitlist()
+        }
+    }
+
+    fun leaveWaitlist(entry: WaitlistEntry) {
+        viewModelScope.launch {
+            val response = withBusy {
+                attempt("No se pudo salir de la lista de espera") { api.leaveWaitlist(auth(), entry.id) }
+            }
+            if (response != null) showSuccess("Saliste de la lista de espera.")
+            loadWaitlist()
+        }
+    }
+
+    /** Las reservas confirmadas de un día (hoy si [date] es null), para portería y administración. */
+    fun loadDay(date: String?) {
+        viewModelScope.launch {
+            _state.update { it.copy(dayLoading = true) }
+            val response = attempt("No se pudieron cargar las reservas del día") { api.getReservationsOfDay(auth(), date) }
+            val body = response?.body()
+            _state.update {
+                it.copy(
+                    dayLoading = false,
+                    dayDate = body?.date ?: it.dayDate,
+                    dayReservations = body?.reservations ?: it.dayReservations
+                )
+            }
+        }
     }
 
     /**

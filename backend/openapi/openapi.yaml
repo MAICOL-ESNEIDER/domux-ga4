@@ -5928,6 +5928,204 @@ paths:
           $ref: '#/components/responses/Forbidden'
         '404':
           $ref: '#/components/responses/NotFound'
+  /api/reservations/day:
+    get:
+      tags:
+      - Reservas
+      summary: Reservas confirmadas de un día
+      description: |-
+        **Quién puede usarla:** Solo portería, administración.
+
+        Lista las reservas aprobadas del día, ordenadas por hora, para saber quién usa cada zona. Sin `date` toma el día de hoy.
+      operationId: communityReservationsOfDay
+      x-endpoint: community.get_reservations_of_day
+      x-roles:
+      - ADMIN
+      - GUARD
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: date
+        in: query
+        required: false
+        description: Día en formato AAAA-MM-DD (por defecto, hoy)
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Reservas del día
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - date
+                - reservations
+                properties:
+                  date:
+                    type: string
+                  reservations:
+                    type: array
+                    items:
+                      type: object
+                      required:
+                      - id
+                      - timeSlot
+                      properties:
+                        id:
+                          type: integer
+                        commonAreaName:
+                          type: string
+                          nullable: true
+                        timeSlot:
+                          type: string
+                        attendees:
+                          type: integer
+                          nullable: true
+                        residentName:
+                          type: string
+                          nullable: true
+                        apartment:
+                          type: string
+                          nullable: true
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/reservations/waitlist:
+    get:
+      tags:
+      - Reservas
+      summary: Horarios que el residente está esperando
+      description: |-
+        **Quién puede usarla:** Solo residentes.
+
+        Lista, de hoy en adelante, los horarios ocupados por los que el residente pidió que se le avise.
+      operationId: communityGetWaitlist
+      x-endpoint: community.get_waitlist
+      x-roles:
+      - RESIDENT
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Lista de espera del residente
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - waitlist
+                properties:
+                  waitlist:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/WaitlistEntry'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+    post:
+      tags:
+      - Reservas
+      summary: Esperar un horario ocupado
+      description: |-
+        **Quién puede usarla:** Solo residentes.
+
+        Pone al residente en la lista de espera de un horario que hoy está ocupado. Si el horario se libera (cancelación o rechazo), se le avisa. Si el horario está libre se responde 409: debe reservarlo directamente.
+      operationId: communityJoinWaitlist
+      x-endpoint: community.join_waitlist
+      x-roles:
+      - RESIDENT
+      security:
+      - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+              - commonAreaId
+              - date
+              - timeSlot
+              properties:
+                commonAreaId:
+                  type: integer
+                date:
+                  type: string
+                  description: Día en formato AAAA-MM-DD
+                timeSlot:
+                  type: string
+                  description: Rango «HH:MM-HH:MM» que cumple las reglas de la zona
+      responses:
+        '201':
+          description: Quedó en la lista de espera
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - message
+                - waitlistEntry
+                properties:
+                  message:
+                    type: string
+                    description: Mensaje para mostrarle a la persona, en español
+                  waitlistEntry:
+                    $ref: '#/components/schemas/WaitlistEntry'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /api/reservations/waitlist/{entry_id}:
+    delete:
+      tags:
+      - Reservas
+      summary: Salir de la lista de espera
+      description: |-
+        **Quién puede usarla:** Solo residentes.
+
+        El residente deja de esperar ese horario. Solo puede borrar sus propios lugares.
+      operationId: communityLeaveWaitlist
+      x-endpoint: community.leave_waitlist
+      x-roles:
+      - RESIDENT
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: entry_id
+        in: path
+        required: true
+        description: Id del lugar en la lista de espera
+        schema:
+          type: integer
+          minimum: 1
+      responses:
+        '200':
+          description: Salió de la lista
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - message
+                properties:
+                  message:
+                    type: string
+                    description: Mensaje para mostrarle a la persona, en español
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
   /api/reservations/{res_id}:
     get:
       tags:
@@ -10512,6 +10710,28 @@ components:
           nullable: true
           example: 2026-11-10 21:30
           pattern: ^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$
+    WaitlistEntry:
+      type: object
+      required:
+      - id
+      - commonAreaId
+      - date
+      - timeSlot
+      properties:
+        id:
+          type: integer
+        commonAreaId:
+          type: integer
+        commonAreaName:
+          type: string
+          nullable: true
+        date:
+          type: string
+        timeSlot:
+          type: string
+        createdAt:
+          type: string
+          nullable: true
     Reservation:
       type: object
       description: Una reserva de zona común con su conversación.

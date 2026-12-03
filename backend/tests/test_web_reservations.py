@@ -260,6 +260,24 @@ class WebReservationListTests(WebReservationCase):
         self.assertIn("page=2", response.headers["Location"])
 
 
+class WebReservationDayTests(WebReservationCase):
+    def test_the_day_page_lists_only_the_confirmed_reservations_of_that_day(self):
+        self.add(offset=2, slot="10:00-12:00", status="aprobada", attendees=8)
+        self.add(offset=2, slot="14:00-16:00", status="pendiente", area=self.pool)
+        self.add(offset=5, slot="10:00-12:00", status="aprobada", area=self.pool)
+        page = self.client.get(f"/web/reservas/dia?fecha={self.day(2)}")
+        self.assertEqual(page.status_code, 200)
+        body = page.get_data(as_text=True)
+        self.assertIn("10:00-12:00", body)
+        self.assertIn("Salón social", body)
+        self.assertNotIn("14:00-16:00", body)
+        self.assertNotIn("Piscina", body)
+
+    def test_the_day_page_defaults_to_today_and_the_list_links_to_it(self):
+        self.assertEqual(self.client.get("/web/reservas/dia").status_code, 200)
+        self.assertIn("/web/reservas/dia", self.client.get("/web/reservas").get_data(as_text=True))
+
+
 class WebReservationDetailTests(WebReservationCase):
     def test_the_detail_shows_the_reservation_next_to_the_list(self):
         reservation = self.add(offset=4, attendees=30, messages=[("¿Me confirman la hora?", None)])

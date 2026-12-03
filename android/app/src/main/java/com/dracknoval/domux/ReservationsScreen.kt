@@ -17,6 +17,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -37,6 +39,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -47,11 +50,13 @@ import com.dracknoval.domux.data.CommonArea
 import com.dracknoval.domux.data.Reservation
 import com.dracknoval.domux.data.ResidentSummary
 import com.dracknoval.domux.data.Session
+import com.dracknoval.domux.data.WaitlistEntry
 import java.util.Calendar
 import java.util.TimeZone
 
 private const val TAB_LIST = "Reservas registradas"
 private const val TAB_NEW = "Nueva reserva"
+private const val TAB_DAY = "Hoy"
 
 // Estados en los que una reserva todavía se puede aprobar, rechazar o cancelar.
 private val OPEN_STATUSES = listOf("pendiente", "activa", "aprobada")
@@ -81,9 +86,22 @@ fun ReservationsScreen(
 ) {
     val state by viewModel.state.collectAsState()
     val canBook = Session.isAdmin || Session.isResident
-    val tabs = if (canBook) listOf(TAB_LIST, TAB_NEW) else listOf(TAB_LIST)
-    // Si la administración llega desde el perfil de un residente, abre directo la reserva nueva.
-    var selectedTab by rememberSaveable { mutableStateOf(if ((targetResidentId != null || initialTab == "nueva") && canBook) 1 else 0) }
+    // Portería y administración también ven qué zonas se usan hoy; el residente ve su lista de espera dentro de «Nueva reserva».
+    val tabs = when {
+        Session.isAdmin -> listOf(TAB_LIST, TAB_NEW, TAB_DAY)
+        canBook -> listOf(TAB_LIST, TAB_NEW)
+        else -> listOf(TAB_LIST, TAB_DAY)
+    }
+    // Si la administración llega desde el perfil de un residente, abre directo la reserva nueva; el guardia, lo de hoy.
+    var selectedTab by rememberSaveable {
+        mutableStateOf(
+            when {
+                (targetResidentId != null || initialTab == "nueva") && canBook -> 1
+                Session.isGuard -> 1
+                else -> 0
+            }
+        )
+    }
     val tab = selectedTab.coerceIn(tabs.indices)
     var confirmation by remember { mutableStateOf<ReservationConfirmation?>(null) }
 
@@ -106,7 +124,13 @@ fun ReservationsScreen(
             if (state.message.isNotBlank()) {
                 DomuxMessageBanner(state.message, state.messageIsError) { viewModel.dismissMessage() }
             }
-            if (tabs[tab] == TAB_NEW) {
+            if (tabs[tab] == TAB_DAY) {
+                ReservationDayView(
+                    modifier = Modifier.weight(1f),
+                    state = state,
+                    onReload = { viewModel.loadDay(null) }
+                )
+            } else if (tabs[tab] == TAB_NEW) {
                 ReservationForm(
                     modifier = Modifier.weight(1f),
                     state = state,
@@ -114,6 +138,8 @@ fun ReservationsScreen(
                     onDate = { viewModel.selectDate(it) },
                     onSlot = { viewModel.selectSlot(it) },
                     onFullDay = { viewModel.toggleFullDay() },
+                    onWait = { viewModel.joinWaitlist(it) },
+                    onLeaveWait = { viewModel.leaveWaitlist(it) },
                     onMonth = { year, month -> viewModel.showMonth(year, month) },
                     onResident = { viewModel.selectResident(it) },
                     onNotice = { viewModel.showNotice(it) },
@@ -404,6 +430,8 @@ private fun ReservationForm(
     onDate: (String) -> Unit,
     onSlot: (String) -> Unit,
     onFullDay: () -> Unit,
+    onWait: (String) -> Unit,
+    onLeaveWait: (WaitlistEntry) -> Unit,
     onMonth: (Int, Int) -> Unit,
     onResident: (ResidentSummary?) -> Unit,
     onNotice: (String) -> Unit,
@@ -413,6 +441,8 @@ private fun ReservationForm(
     var attendeesText by rememberSaveable { mutableStateOf("") }
     var note by rememberSaveable { mutableStateOf("") }
     var attempted by rememberSaveable { mutableStateOf(false) }
+    // El residente confirma que leyó las reglas de la zona; se vuelve a pedir al cambiar de zona.
+    var rulesAccepted by rememberSaveable(state.areaId) { mutableStateOf(false) }
     // El adjunto va en base64 y puede pesar varios MB: no se guarda con el estado de la pantalla.
     var mediaUrl by remember { mutableStateOf<String?>(null) }
     var mediaType by remember { mutableStateOf<String?>(null) }
@@ -426,6 +456,7 @@ private fun ReservationForm(
             attendeesText = ""
             note = ""
             attempted = false
+            rulesAccepted = false
             mediaUrl = null
             mediaType = null
             mediaName = null
@@ -564,6 +595,30 @@ private fun ReservationForm(
                                 chosenText(state)?.let { chosen ->
                                     Text(chosen, style = MaterialTheme.typography.bodyMedium, color = DomuxColor.Primary)
                                 }
+                                // Un horario ocupado se puede esperar: si la reserva se cancela o se rechaza, se avisa.
+                                val taken = state.availability?.occupiedSlots.orEmpty()
+                                if (Session.isResident && taken.isNotEmpty()) {
+                                    Text(
+                                        "¿Te sirve un horario ocupado? Toca uno y te avisamos si se libera.",
+                                        style = MaterialTheme.typography.bodySmall
+                                    )
+                                    FlowRow(
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        taken.forEach { time ->
+                                            val waiting = state.waitlist.any {
+                                                it.commonAreaId == state.areaId && it.date == state.date && it.timeSlot == time
+                                            }
+                                            FilterChip(
+                                                selected = waiting,
+                                                enabled = !waiting && !state.busy,
+                                                onClick = { onWait(time) },
+                                                label = { Text(if (waiting) "${whenText(time)} · Esperando" else "Avisarme ${whenText(time)}") }
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -602,13 +657,29 @@ private fun ReservationForm(
                         askDownloadPermission = true,
                         onClear = { mediaUrl = null; mediaType = null; mediaName = null }
                     )
+                    if (!admin && area != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        ) {
+                            Checkbox(checked = rulesAccepted, onCheckedChange = { rulesAccepted = it })
+                            Text(
+                                "Leí y acepto las reglas de ${area.name}",
+                                style = MaterialTheme.typography.bodyMedium,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        if (attempted && !rulesAccepted) {
+                            Text("Para reservar, acepta las reglas de la zona.", color = MaterialTheme.colorScheme.error)
+                        }
+                    }
                     Button(
                         enabled = !state.busy && !minorBlocked && area != null,
                         onClick = {
                             attempted = true
                             val chosen = area
                             val incomplete = state.date.isBlank() || state.slot.isBlank() ||
-                                (admin && state.resident == null) || peopleError
+                                (admin && state.resident == null) || peopleError || (!admin && !rulesAccepted)
                             if (chosen == null || incomplete) {
                                 onNotice("Revisa los datos marcados en rojo.")
                             } else {
@@ -628,6 +699,57 @@ private fun ReservationForm(
                 }
             }
         }
+        if (Session.isResident && state.waitlist.isNotEmpty()) {
+            DomuxCard(Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text("Horarios que estás esperando", style = MaterialTheme.typography.titleMedium)
+                    state.waitlist.forEach { entry ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                "${entry.commonAreaName.orEmpty()} · ${humanDate(entry.date)} · ${whenText(entry.timeSlot)}",
+                                modifier = Modifier.weight(1f),
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                            TextButton(onClick = { onLeaveWait(entry) }, enabled = !state.busy) { Text("Salir") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Las reservas confirmadas de hoy: qué zona usa cada residente y a qué hora (para portería y administración). */
+@Composable
+private fun ReservationDayView(modifier: Modifier, state: ReservationsUiState, onReload: () -> Unit) {
+    Column(
+        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Text(
+            if (state.dayDate.isBlank()) "Reservas de hoy" else "Reservas del ${humanDate(state.dayDate)}",
+            style = MaterialTheme.typography.titleMedium
+        )
+        if (state.dayLoading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+        if (!state.dayLoading && state.dayReservations.isEmpty()) {
+            Text("Hoy no hay reservas confirmadas.", style = MaterialTheme.typography.bodyMedium)
+        }
+        state.dayReservations.forEach { item ->
+            DomuxCard(Modifier.fillMaxWidth()) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        "${item.commonAreaName.orEmpty()} · ${whenText(item.timeSlot)}",
+                        style = MaterialTheme.typography.titleSmall
+                    )
+                    Text(
+                        listOfNotNull(item.residentName, item.apartment).joinToString(" · "),
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    item.attendees?.let { Text("$it personas", style = MaterialTheme.typography.bodySmall) }
+                }
+            }
+        }
+        OutlinedButton(onClick = onReload, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Actualizar") }
     }
 }
 

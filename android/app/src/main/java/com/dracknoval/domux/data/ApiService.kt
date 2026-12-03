@@ -325,6 +325,27 @@ interface ApiService {
         @Body body: CreateReservationRequest
     ): Response<CreateReservationResponse>
 
+    @GET("api/reservations/day")
+    suspend fun getReservationsOfDay(
+        @Header("Authorization") auth: String,
+        @Query("date") date: String?
+    ): Response<ReservationDayResponse>
+
+    @GET("api/reservations/waitlist")
+    suspend fun getWaitlist(@Header("Authorization") auth: String): Response<WaitlistResponse>
+
+    @POST("api/reservations/waitlist")
+    suspend fun joinWaitlist(
+        @Header("Authorization") auth: String,
+        @Body body: JoinWaitlistRequest
+    ): Response<JoinWaitlistResponse>
+
+    @DELETE("api/reservations/waitlist/{id}")
+    suspend fun leaveWaitlist(
+        @Header("Authorization") auth: String,
+        @Path("id") id: Int
+    ): Response<GenericMessageResponse>
+
     @PUT("api/reservations/{id}/status")
     suspend fun updateReservationStatus(
         @Header("Authorization") auth: String,

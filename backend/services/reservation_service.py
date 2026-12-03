@@ -8,7 +8,9 @@ import calendar
 from collections import defaultdict
 from datetime import date, timedelta
 
-from models import Reservation
+from extensions import db
+from models import Reservation, ReservationWaitlist
+from services.notification_service import notify_user
 from services.zone_rules import is_maintenance_day, slots_overlap
 
 #: Las que ya quedaron confirmadas (la administración las aprobó).
@@ -123,3 +125,52 @@ def weekly_reservation_count(resident_id, common_area_id, day):
         Reservation.status.in_(LIMIT_RESERVATION_STATUSES),
         Reservation.is_archived.is_(False),
     ).count()
+
+
+def waitlist_entry_taken(resident_id, common_area_id, day, time_slot):
+    """True si el residente ya está en la lista de espera de ese horario."""
+    return ReservationWaitlist.query.filter_by(
+        resident_id=resident_id, common_area_id=common_area_id, date=day, time_slot=time_slot
+    ).first() is not None
+
+
+def notify_waitlist(reservation):
+    """Avisa a quienes esperaban el horario que una reserva cancelada o rechazada dejó libre.
+
+    Se avisa solo a quienes esperaban un horario que se cruza con el liberado y que ahora de verdad está
+    libre (si otra reserva lo sigue ocupando, nadie se entera). El lugar en la lista se borra al avisar.
+    No hace commit. Devuelve cuántos residentes avisó.
+    """
+    waiting = ReservationWaitlist.query.filter_by(
+        common_area_id=reservation.common_area_id, date=reservation.date
+    ).order_by(ReservationWaitlist.id).all()
+    sent = 0
+    zone = reservation.common_area.name if reservation.common_area else "la zona común"
+    for entry in waiting:
+        if not slots_overlap(entry.time_slot, reservation.time_slot):
+            continue
+        if reservation_conflicts(entry.common_area_id, entry.date, entry.time_slot, exclude_id=reservation.id):
+            continue
+        notify_user(
+            entry.resident_id,
+            "Se liberó un horario que esperabas",
+            f"{zone} ya está libre el {entry.date} de {entry.time_slot}. Resérvala pronto: "
+            "el primero que la pida se la queda.",
+            "reservation",
+        )
+        db.session.delete(entry)
+        sent += 1
+    return sent
+
+
+def reservations_of_day(day):
+    """Las reservas confirmadas de un día (ISO AAAA-MM-DD), ordenadas por zona y hora, para portería y administración."""
+    return (
+        Reservation.query.filter(
+            Reservation.date == day,
+            Reservation.status.in_(ACTIVE_RESERVATION_STATUSES),
+            Reservation.is_archived.is_(False),
+        )
+        .order_by(Reservation.time_slot, Reservation.id)
+        .all()
+    )

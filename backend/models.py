@@ -1307,6 +1307,9 @@ class Reservation(db.Model):
     is_archived = db.Column(db.Boolean, default=False, nullable=False)
     archived_at = db.Column(db.DateTime, nullable=True)
     created_at = db.Column(db.DateTime, default=utc_now)
+    # Recordatorios que ya se mandaron (el del día antes y el de unas horas antes), para no repetirlos.
+    reminder_day_sent_at = db.Column(db.DateTime, nullable=True)
+    reminder_hours_sent_at = db.Column(db.DateTime, nullable=True)
 
     resident = db.relationship("User", foreign_keys=[resident_id])
     common_area = db.relationship("CommonArea")
@@ -1395,6 +1398,36 @@ class ReservationMessage(db.Model):
             "mediaUrl": self.media_url,
             "mediaType": self.media_type,
             "mediaDownloadable": bool(self.media_downloadable),
+            "createdAt": _fmt(self.created_at),
+        }
+
+
+class ReservationWaitlist(db.Model):
+    """Residente que espera que se libere un horario ocupado de una zona común.
+
+    Cuando una reserva que cubre ese horario se cancela o se rechaza, a quien espera se le avisa y
+    su lugar en la lista se borra (la reserva nueva la pide él mismo).
+    """
+
+    __tablename__ = "reservation_waitlist"
+
+    id = db.Column(db.Integer, primary_key=True)
+    resident_id = db.Column(db.Integer, db.ForeignKey("users.id"), nullable=False, index=True)
+    common_area_id = db.Column(db.Integer, db.ForeignKey("common_areas.id"), nullable=False)
+    date = db.Column(db.String(20), nullable=False)
+    time_slot = db.Column(db.String(40), nullable=False)
+    created_at = db.Column(db.DateTime, default=utc_now, nullable=False)
+
+    resident = db.relationship("User")
+    common_area = db.relationship("CommonArea")
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "commonAreaId": self.common_area_id,
+            "commonAreaName": self.common_area.name if self.common_area else None,
+            "date": self.date,
+            "timeSlot": self.time_slot,
             "createdAt": _fmt(self.created_at),
         }
 
