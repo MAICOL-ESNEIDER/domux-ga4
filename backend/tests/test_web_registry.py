@@ -556,7 +556,7 @@ class WebVisitListTests(RegistryWebCase):
 
         self.assertIn("<h1>Visitas</h1>", body)
         self.assertIn("4 visitas", body)
-        self.assertIn("Es solo de consulta", body)
+        self.assertIn("aquí solo se deciden las que vienen a la administración", body)
         for label in ("Todas (4)", "Dentro ahora (1)", "Esperando autorización (1)", "Aprobadas (2)", "Rechazadas (1)"):
             self.assertIn(label, body)
         self.assertRegex(body, r'aria-current="page">Todas \(4\)')
@@ -838,6 +838,33 @@ class WebVisitDetailTests(RegistryWebCase):
         self.assertEqual(
             [params for _path, params in self.links(body, "/web/visitas/")], [{"estado": "dentro", "q": "Ana"}],
         )
+
+
+class WebVisitDecisionTests(RegistryWebCase):
+    """La única acción de la sección de visitas: la administración decide sobre las que vienen a ella o a la unidad."""
+
+    def test_a_pending_visit_to_the_administration_can_be_decided_from_the_page(self):
+        visit = self.visit(resident=self.admin, name="Laura Técnica", status="pendiente")
+        body = self.page(f"/web/visitas/{visit.id}")
+        self.assertIn("¿Lo dejamos pasar?", body)
+        self.assertIn(f'action="/web/visitas/{visit.id}/decision"', body)
+        self.assertIn("Viene a</dt><dd>La administración", body)
+        response = self.post(f"/web/visitas/{visit.id}/decision", {"decision": "aprobada"})
+        self.assertEqual(response.status_code, 302)
+        db.session.expire_all()
+        self.assertEqual(db.session.get(Visit, visit.id).approval_status, "aprobada")
+        self.assertNotIn("¿Lo dejamos pasar?", self.page(f"/web/visitas/{visit.id}"))
+
+    def test_a_visit_to_a_resident_has_no_decision_form(self):
+        visit = self.visit(name="Para el residente", status="pendiente")
+        self.assertNotIn("¿Lo dejamos pasar?", self.page(f"/web/visitas/{visit.id}"))
+        self.post(f"/web/visitas/{visit.id}/decision", {"decision": "aprobada"})
+        db.session.expire_all()
+        self.assertEqual(db.session.get(Visit, visit.id).approval_status, "pendiente")
+
+    def test_only_the_two_decisions_are_accepted(self):
+        visit = self.visit(resident=self.admin, status="pendiente")
+        self.assertEqual(self.post(f"/web/visitas/{visit.id}/decision", {"decision": "otra"}).status_code, 400)
 
 
 class WebVisitPhotoTests(RegistryWebCase):

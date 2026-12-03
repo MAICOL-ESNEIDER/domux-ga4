@@ -86,6 +86,7 @@ AUTHORIZATION_METHODS = {
     "app": "desde la app",
     "llamada": "por llamada a la portería",
     "qr": "con el código QR del residente",
+    "administracion": "por la administración",
 }
 
 #: De qué trata cada notificación.

@@ -630,6 +630,8 @@ fun DomuxScreenScaffold(
                     actions()
                     if (showMenu && showQuickActions && hasQuickActions()) DomuxQuickActions(navController, showSearchAction)
                     if (showMenu && showRefresh) DomuxRefreshAction()
+                    // «+ Nuevo»: círculo azul arriba a la derecha, igual en todas las pantallas.
+                    if (showMenu && showQuickActions && hasNewMenu()) DomuxNewButton(navController)
                 },
                 colors = TopAppBarDefaults.topAppBarColors(
                     containerColor = DomuxColor.Deep,
@@ -642,10 +644,6 @@ fun DomuxScreenScaffold(
         bottomBar = {
             if (showMenu && !wide) DomuxBottomBar(destinations, selected, navController)
         },
-        // «+ Nuevo» es el botón redondo de abajo a la derecha (todos los roles).
-        floatingActionButton = {
-            if (showMenu && showQuickActions && hasNewMenu()) DomuxNewButton(navController)
-        }
     ) { innerPadding ->
         // Las listas y los números de la pantalla a la vista se actualizan solos (ver [AutoRefreshDriver]).
         if (showMenu) AutoRefreshDriver()
