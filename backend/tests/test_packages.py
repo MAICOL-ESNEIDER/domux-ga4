@@ -382,7 +382,9 @@ class PackageTests(unittest.TestCase):
                 self.assertEqual(item["carrier"], "Servientrega")
                 self.assertEqual(item["residentName"], self.resident.full_name)
                 self.assertEqual(item["apartment"], "Torre 1 · Apto 101")
-        self.assertEqual(self.lookup(code["qrData"], self.admin).status_code, 200)
+        # La administración solo consulta los paquetes de los residentes: no escanea sus códigos de entrega.
+        refused = self.lookup(code["qrData"], self.admin)
+        self.assertEqual(refused.status_code, 403, refused.get_json())
 
     def test_the_lookup_refuses_unknown_missing_and_resident_requests(self):
         package = self.make_package()

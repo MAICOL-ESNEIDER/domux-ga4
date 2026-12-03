@@ -14,12 +14,16 @@ from web.security import login_required
 @bp.get("/informes")
 @login_required
 def reports_page():
-    result = Api(g.web_user).get("/api/admin/reports/overview")
+    api = Api(g.web_user)
+    result = api.get("/api/admin/reports/overview")
     if not result.ok:
         flash(result.error, "error")
+    # «Pendientes del día»: los mismos contadores del inicio, aquí arriba para atenderlos desde Informes.
+    summary = api.get("/api/admin/summary")
     return render_template(
         "web/reports.html",
         loaded=result.ok,
+        pending_counts=summary.get("counts", {}) if summary.ok else None,
         packages=result.get("packages", {}),
         visits=result.get("visits", {}),
         vehicles=result.get("vehicles", {}),

@@ -7,7 +7,7 @@ mismos contadores que ya usan la portería y el resumen del inicio. No guarda na
 from datetime import timedelta
 
 from models import PackageItem, Reservation, Visit
-from services.summary_service import _unclaimed_packages
+from services.summary_service import _unclaimed_packages, visits_awaiting_admin
 from services.unit_rules import current_rules
 from services.vehicle_service import entries_query, resident_vehicle_counts
 from time_utils import colombia_day_to_utc, colombia_today
@@ -35,6 +35,7 @@ def _visit_counts():
         "inside": Visit.query.filter(Visit.entered_at.isnot(None), Visit.exited_at.is_(None)).count(),
         "enteredToday": Visit.query.filter(Visit.entered_at >= start, Visit.entered_at < end).count(),
         "pendingApproval": Visit.query.filter(Visit.approval_status == "pendiente").count(),
+        "awaitingAdmin": visits_awaiting_admin(),
         "total": Visit.query.count(),
     }
 

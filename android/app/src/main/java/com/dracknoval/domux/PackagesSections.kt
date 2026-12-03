@@ -138,7 +138,8 @@ fun PackageListSection(
         }
         // El ícono de recargar de la barra de arriba vuelve a pedir los paquetes.
         OnScreenRefresh(onRefresh)
-        if (canRegister && barExpanded) {
+        // La administración solo consulta los paquetes de los residentes: escanear y escribir el PIN son de la portería.
+        if (canRegister && !Session.isAdmin && barExpanded) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 TextButton(onClick = onScan, enabled = !state.busy) { Text("Escanear código de entrega") }
                 // Si el QR no se puede leer (pantalla rota, poca luz), el guardia escribe el PIN.

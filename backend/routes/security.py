@@ -458,7 +458,7 @@ def create_package_pickup_code(pkg_id):
 
 @bp.post("/packages/pickup-lookup")
 @token_required
-@role_required("GUARD", "ADMIN")
+@role_required("GUARD")
 def lookup_package_pickup_code():
     """El guardia escanea el QR de un código de entrega, o escribe su PIN, y ve de qué paquete es (HU-048).
 

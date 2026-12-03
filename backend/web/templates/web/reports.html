@@ -17,6 +17,35 @@
 <p class="empty">No pudimos cargar los informes. Recarga la página en un momento.</p>
 {% else %}
 
+<section aria-labelledby="rep-pending" class="card">
+  <h2 id="rep-pending">Pendientes del día</h2>
+  {% if pending_counts is none %}
+  <p class="empty">No pudimos cargar lo pendiente. Recarga la página en un momento.</p>
+  {% else %}
+  {% set pending = [
+    (pending_counts.pqrsOpen, "PQRS abiertas",
+       (plural(pending_counts.pqrsOverdue, "vencida", "vencidas") if pending_counts.pqrsOverdue else (plural(pending_counts.pqrsDueSoon, "por vencer", "por vencer") if pending_counts.pqrsDueSoon else "")),
+       url_for("web.pqrs_list"), "is-alert" if pending_counts.pqrsOverdue else "is-warn"),
+    (pending_counts.reservationsPending, "Reservas por aprobar", "Esperan tu decisión", url_for("web.reservations_list"), "is-warn"),
+    (pending_counts.visitsAwaitingAdmin, "Visitas por autorizar", "Vienen a la administración o a la unidad", url_for("web.registry_visits"), "is-warn"),
+    (pending_counts.packagesOver48, "Paquetes con más de " ~ packages.orangeHours ~ " horas",
+       (plural(pending_counts.packagesOver72, "lleva", "llevan") ~ " más de " ~ packages.redHours ~ " horas") if pending_counts.packagesOver72 else "Sin reclamar en portería",
+       url_for("web.registry_packages", estado="pendiente"), "is-alert" if pending_counts.packagesOver72 else "is-warn"),
+    (pending_counts.visitorVehiclesOverdue, "Vehículos de visitantes pasados de tiempo", "Pasaron el tiempo máximo", url_for("web.registry_vehicles"), "is-alert"),
+  ] %}
+  {% set open_items = pending | selectattr(0) | list %}
+  {% if open_items %}
+  <div class="grid grid-3 counters">
+    {% for number, label, hint, href, tone in open_items %}
+    {{ counter(number, label, hint, href, tone) }}
+    {% endfor %}
+  </div>
+  {% else %}
+  <p class="empty">Todo está al día: no hay nada pendiente.</p>
+  {% endif %}
+  {% endif %}
+</section>
+
 <section aria-labelledby="rep-packages" class="card">
   <h2 id="rep-packages">Paquetes</h2>
   <div class="grid grid-3 counters">
@@ -33,6 +62,7 @@
     {{ counter(visits.inside, "Adentro ahora", "", url_for("web.registry_visits")) }}
     {{ counter(visits.enteredToday, "Entraron hoy", "", url_for("web.registry_visits")) }}
     {{ counter(visits.pendingApproval, "Esperan respuesta", "", url_for("web.registry_visits")) }}
+    {{ counter(visits.awaitingAdmin, "Por autorizar la administración", "Vienen a ella o a la unidad", url_for("web.registry_visits"), "is-warn" if visits.awaitingAdmin else "") }}
   </div>
 </section>
 

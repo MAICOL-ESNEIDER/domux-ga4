@@ -130,7 +130,9 @@ fun ReservationsScreen(
                 ReservationDayView(
                     modifier = Modifier.weight(1f),
                     state = state,
-                    onReload = { viewModel.loadDay(null) }
+                    // «Actualizar» vuelve a pedir el día que se está viendo, no siempre hoy.
+                    onReload = { viewModel.loadDay(state.dayDate.ifBlank { null }) },
+                    onPickDate = { viewModel.loadDay(it) }
                 )
             } else if (tabs[tab] == TAB_NEW) {
                 ReservationForm(
@@ -723,18 +725,33 @@ private fun ReservationForm(
 
 /** Las reservas confirmadas de hoy: qué zona usa cada residente y a qué hora (para portería y administración). */
 @Composable
-private fun ReservationDayView(modifier: Modifier, state: ReservationsUiState, onReload: () -> Unit) {
+private fun ReservationDayView(
+    modifier: Modifier,
+    state: ReservationsUiState,
+    onReload: () -> Unit,
+    onPickDate: (String?) -> Unit
+) {
+    val today = colombiaToday()
+    val isToday = state.dayDate.isBlank() || state.dayDate == today
     Column(
         modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
-            if (state.dayDate.isBlank()) "Reservas de hoy" else "Reservas del ${humanDate(state.dayDate)}",
+            if (isToday) "Reservas de hoy" else "Reservas del ${humanDate(state.dayDate)}",
             style = MaterialTheme.typography.titleMedium
         )
+        // Se puede mirar cualquier otro día, anterior o próximo.
+        DatePickerField("Elegir otro día", state.dayDate.ifBlank { today }, { onPickDate(it) })
+        if (!isToday) {
+            TextButton(onClick = { onPickDate(null) }, modifier = Modifier.heightIn(min = 48.dp)) { Text("Volver a hoy") }
+        }
         if (state.dayLoading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         if (!state.dayLoading && state.dayReservations.isEmpty()) {
-            Text("Hoy no hay reservas confirmadas.", style = MaterialTheme.typography.bodyMedium)
+            Text(
+                if (isToday) "Hoy no hay reservas confirmadas." else "Ese día no hay reservas confirmadas.",
+                style = MaterialTheme.typography.bodyMedium
+            )
         }
         state.dayReservations.forEach { item ->
             DomuxCard(Modifier.fillMaxWidth()) {

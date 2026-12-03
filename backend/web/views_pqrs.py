@@ -240,7 +240,8 @@ def pqrs_new():
         flash(result.error, "error")
         return _new_page(api, values, result.status)
     return _new_page(api, {
-        "residentId": "", "category": CATEGORIES[0], "subject": "", "message": "", "incidentDate": "", "incidentTime": "",
+        # «Ayudar a un residente» abre este formulario con el residente ya elegido.
+        "residentId": request.args.get("residente", type=int) or "", "category": CATEGORIES[0], "subject": "", "message": "", "incidentDate": "", "incidentTime": "",
     })
 
 
