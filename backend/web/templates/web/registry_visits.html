@@ -10,7 +10,7 @@
 <div class="page-head">
   <div>
     <h1>Visitas</h1>
-    <p>{{ plural(total, "visita", "visitas") }}{% if filtered %} con esos filtros{% endif %}. Es solo de consulta: las visitas se registran y se autorizan en las apps de portería y de residentes.</p>
+    <p>{{ plural(total, "visita", "visitas") }}{% if filtered %} con esos filtros{% endif %}. Las visitas se registran en la app de portería y las autoriza el residente; aquí solo se deciden las que vienen a la administración o a la unidad.</p>
   </div>
   {% if excel_url %}
   <div class="actions">
@@ -55,7 +55,7 @@
               <strong class="inbox-subject">{{ item.visitorName }}</strong>
               <span class="badges">{{ status_badge("visit", item.approvalStatus) }}</span>
             </span>
-            <span>{{ visit_type_text(item.type) }} · {{ item.apartment or "Sin apartamento" }} · {{ item.residentName }}</span>
+            <span>{{ visit_type_text(item.type) }} · {% if item.destination == "residente" %}{{ item.apartment or "Sin apartamento" }} · {{ item.residentName }}{% else %}Viene a {{ "la administración" if item.destination == "administracion" else "la unidad" }}{% endif %}</span>
             <span class="inbox-meta">Llegó a la portería el {{ item.createdAt|date_es }}</span>
             {% if item.isInside or item.exitedAt %}
             <span class="inbox-deadline">
@@ -92,8 +92,12 @@
 
       <dl class="facts">
         <dt>Tipo</dt><dd>{{ visit_type_text(selected.type) }}</dd>
+        {% if selected.destination == "residente" %}
         <dt>Residente</dt><dd>{{ selected.residentName or "—" }}</dd>
         <dt>Apartamento</dt><dd>{{ selected.apartment or "—" }}</dd>
+        {% else %}
+        <dt>Viene a</dt><dd>{{ "La administración" if selected.destination == "administracion" else "La unidad (zonas comunes)" }}</dd>
+        {% endif %}
         {% if selected.description %}<dt>Detalles</dt><dd class="prewrap">{{ selected.description }}</dd>{% endif %}
         {% if selected.visitorDocument %}<dt>Documento</dt><dd>{{ selected.visitorDocument }}</dd>
         {% elif selected.documentRefused %}<dt>Documento</dt><dd>No quiso darlo</dd>{% endif %}
@@ -108,6 +112,18 @@
         {% if selected.isInside %}<dt>Lleva dentro</dt><dd>{{ duration_text(selected.insideMinutes) }}</dd>{% endif %}
         {% if selected.expectedStayMinutes %}<dt>Estadía prevista</dt><dd>{{ duration_text(selected.expectedStayMinutes) }}</dd>{% endif %}
       </dl>
+
+      {% if selected.approvalStatus == "pendiente" and selected.destination != "residente" %}
+      <h3 id="decision-title">¿Lo dejamos pasar?</h3>
+      <p class="muted small">La portería lo está esperando. Si ya habló con el guardia por teléfono, él puede registrar tu respuesta.</p>
+      <form method="post" action="{{ url_for('web.registry_visit_decide', visit_id=selected.id) }}" aria-labelledby="decision-title">
+        {{ csrf_input() }}
+        <div class="actions">
+          <button type="submit" class="btn" name="decision" value="aprobada">Autorizar</button>
+          <button type="submit" class="btn btn-danger" name="decision" value="rechazada">Rechazar</button>
+        </div>
+      </form>
+      {% endif %}
 
       {% if selected.hasPhoto %}
       <h3>Foto del visitante</h3>

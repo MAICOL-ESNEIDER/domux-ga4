@@ -1,8 +1,9 @@
 """Paquetería y visitas en la web (HU-088): consulta del historial de paquetes, visitas y vehículos de visitantes.
 
-Es solo de consulta (DEC-098): la administración busca y revisa lo que registró la portería —por ejemplo,
-para responder el reclamo de un paquete que no llegó— pero no registra ni cambia nada desde aquí; el
-registro sigue en la app de portería. Por eso esta web no tiene formularios que cambien datos: solo
+Es de consulta (DEC-098): la administración busca y revisa lo que registró la portería —por ejemplo,
+para responder el reclamo de un paquete que no llegó— y no registra nada desde aquí; el registro sigue
+en la app de portería. La única acción es autorizar o rechazar a quien viene a la administración o a la
+unidad, igual que en la app. Por eso esta web no tiene formularios que cambien datos: solo
 filtros que viajan en la dirección (GET). Cada lista se puede descargar en Excel con sus filtros
 (``exports.py``): solo con los datos necesarios y anotado en la auditoría.
 
@@ -280,6 +281,21 @@ def registry_visits():
 @login_required
 def registry_visit_detail(visit_id):
     return _visits_page(visit_id)
+
+
+@bp.post("/visitas/<int:visit_id>/decision")
+@login_required
+def registry_visit_decide(visit_id):
+    """La administración autoriza o rechaza a quien viene a ella o a la unidad (igual que en la app)."""
+    decision = {"aprobada": "aprobada", "rechazada": "rechazada"}.get(request.form.get("decision", ""))
+    if decision is None:
+        abort(400)
+    result = Api(g.web_user).put(f"/api/visits/{visit_id}/decision", {"decision": decision})
+    if result.ok:
+        flash("Listo: la portería ya sabe que " + ("puede dejarlo pasar." if decision == "aprobada" else "no lo deja pasar."), "success")
+    else:
+        flash(result.error, "error")
+    return redirect(url_for("web.registry_visit_detail", visit_id=visit_id))
 
 
 @bp.get("/visitas/excel")

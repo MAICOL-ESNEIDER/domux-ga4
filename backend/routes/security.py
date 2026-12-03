@@ -34,6 +34,8 @@ from time_utils import colombia_today, to_colombia, utc_now
 
 bp = Blueprint("security", __name__, url_prefix="/api")
 VISIT_TYPES = ("visitante", "domiciliario", "contratista")
+#: A quién viene la visita: a un residente, a la administración o a la unidad (zonas comunes).
+VISIT_DESTINATIONS = ("residente", "administracion", "unidad")
 DOCUMENT_MISSING_MESSAGE = (
     "Pide el documento a la persona. Si no lo quiere dar, marca «No quiso darlo»."
 )
@@ -539,10 +541,20 @@ def register_visit():
     )
     if validation_error:
         return error_response(400, validation_error)
-    resident_id = data.get("residentId")
-    if not isinstance(resident_id, int) or isinstance(resident_id, bool):
-        return error_response(400, "Selecciona un residente válido")
-    resident = User.query.filter_by(id=resident_id, role="RESIDENT").first()
+    destination = data.get("destination", "residente")
+    if destination not in VISIT_DESTINATIONS:
+        return error_response(400, "El destino debe ser residente, administración o unidad.")
+    if destination == "residente":
+        resident_id = data.get("residentId")
+        if not isinstance(resident_id, int) or isinstance(resident_id, bool):
+            return error_response(400, "Selecciona un residente válido")
+        resident = User.query.filter_by(id=resident_id, role="RESIDENT").first()
+    else:
+        # A la administración o a la unidad: la visita va a nombre de la cuenta de administración
+        # (la misma que usan las visitas esperadas) y la decide cualquier administrador.
+        resident = User.query.filter_by(role="ADMIN", is_active=True).order_by(User.id).first()
+        if resident is None:
+            return error_response(400, "No hay una cuenta de administración activa para recibir esta visita.")
     visit_type = data.get("type")
     if resident is None or visit_type not in VISIT_TYPES:
         return error_response(400, "Datos incompletos para registrar el ingreso")
@@ -587,6 +599,7 @@ def register_visit():
         media_consent=consent,
         type=visit_type,
         description=description.strip()[:250] if description else None,
+        for_unit=destination == "unidad",
     )
     db.session.add(visit)
     visit.events.append(VisitEvent(
@@ -594,13 +607,23 @@ def register_visit():
         method="app",
         actor_id=g.current_user.id,
     ))
-    notify_user(
-        resident.id,
-        "Visitante esperando autorización",
-        f"{visit.visitor_name} está en portería para ingresar. "
-        "Si se quedará varios días, puedes crear un QR de acceso.",
-        "visit",
-    )
+    if destination == "residente":
+        notify_user(
+            resident.id,
+            "Visitante esperando autorización",
+            f"{visit.visitor_name} está en portería para ingresar. "
+            "Si se quedará varios días, puedes crear un QR de acceso.",
+            "visit",
+        )
+    else:
+        where = "la administración" if destination == "administracion" else "las zonas comunes de la unidad"
+        for admin in User.query.filter_by(role="ADMIN", is_active=True).all():
+            notify_user(
+                admin.id,
+                "Visitante esperando autorización",
+                f"{visit.visitor_name} está en portería y va a {where}. Autorízalo o recházalo desde Visitas.",
+                "visit",
+            )
     db.session.commit()
     return jsonify({"message": "Ingreso registrado", "visit": visit.to_dict()}), 201
 
@@ -694,10 +717,9 @@ def cancel_expected_unit_visit(visit_id):
 
 @bp.put("/visits/<int:visit_id>/decision")
 @token_required
-@role_required("RESIDENT")
+@role_required("RESIDENT", "ADMIN")
 def decide_visit(visit_id):
-    if g.current_user.role != "RESIDENT":
-        return error_response(403, "Solo un residente puede autorizar esta visita.")
+    """El residente decide sobre las visitas de su apartamento; la administración, sobre las que vienen a ella o a la unidad."""
     data, failure = json_body()
     if failure:
         return failure
@@ -707,17 +729,27 @@ def decide_visit(visit_id):
     visit = db.session.get(Visit, visit_id)
     if visit is None:
         return error_response(404, "Visita no encontrada.")
-    if visit.resident_id != g.current_user.id:
+    if g.current_user.role == "ADMIN":
+        # La administración solo decide sobre las visitas que van a ella o a la unidad, nunca sobre las de un apartamento.
+        if visit.resident is None or visit.resident.role != "ADMIN":
+            return error_response(403, "Solo puedes decidir sobre visitas que vienen a la administración o a la unidad.")
+    elif visit.resident_id != g.current_user.id:
         return error_response(403, "Solo puedes decidir sobre visitas dirigidas a tu cuenta.")
     if visit.approval_status != "pendiente":
         return error_response(400, "Esta visita ya tiene una decisión.")
     visit.approval_status = decision
-    visit.authorization_method = "app"
+    visit.authorization_method = "administracion" if g.current_user.role == "ADMIN" else "app"
     visit.events.append(VisitEvent(
         event_type=decision,
-        method="app",
+        method=visit.authorization_method,
         actor_id=g.current_user.id,
     ))
+    if g.current_user.role == "ADMIN":
+        _notify_guards(
+            "La administración respondió",
+            f"{'Autorizó' if decision == 'aprobada' else 'Rechazó'} la entrada de {visit.visitor_name}.",
+            "visit",
+        )
     db.session.commit()
     return jsonify({"message": "Decisión registrada.", "visit": visit.to_dict()})
 

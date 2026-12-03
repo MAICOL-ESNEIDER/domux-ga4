@@ -618,7 +618,9 @@ data class Visit(
     // Visita de la unidad: un técnico o contratista que la administración espera para las zonas comunes.
     val forUnit: Boolean = false,
     val expectedDate: String? = null,
-    val expectedTime: String? = null
+    val expectedTime: String? = null,
+    // A quién viene: «residente», «administracion» o «unidad» (null en servidores viejos = residente).
+    val destination: String? = null
 )
 /** Lo que la administración envía para anunciar a un técnico o contratista. */
 data class ExpectedVisitRequest(
@@ -645,7 +647,9 @@ data class VisitEvent(
     val createdAt: String?
 )
 data class RegisterVisitRequest(
-    val residentId: Int,
+    // Solo cuando la visita va a un residente; a la administración y a la unidad no lleva residente.
+    val residentId: Int? = null,
+    val destination: String? = null,
     val visitorName: String,
     val type: String,
     val visitorDocument: String? = null,
