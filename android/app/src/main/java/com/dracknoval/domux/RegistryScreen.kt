@@ -149,6 +149,11 @@ fun RegistryScreen(
         else -> "Paquetería y visitas"
     }
     val tab = if (selectedTab in visibleTabs) selectedTab else visibleTabs.first()
+    // La lista a la vista se pone al día sola, en silencio: paquetes o visitas según la pestaña.
+    OnScreenAutoRefresh {
+        val onPackages = if (Session.isResident) tab == 0 else (tab == 0 || tab == 1)
+        if (onPackages) packagesVm.refreshQuietly() else visitsVm.refreshQuietly()
+    }
     // El texto buscado va a la lista que se abre: la de visitas si piden «visitas», si no la de paquetes.
     val packageSearch = if (initialTab == "visitas") "" else initialSearch
     val visitSearch = if (initialTab == "visitas") initialSearch else ""

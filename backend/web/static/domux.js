@@ -610,4 +610,128 @@
 
     showAccounts();
   }
+
+  // --- Poner al día la página sola, sin molestar a quien trabaja ----------------------------------
+  // Cada minuto se pregunta al servidor si lo que se ve cambió (por ejemplo, un paquete nuevo o una
+  // PQRS respondida desde la app). Si cambió y la persona no está haciendo nada, la página se recarga;
+  // si está escribiendo, eligiendo algo o tiene una ventana abierta, no se toca nada y solo sale un
+  // aviso «Hay cambios nuevos · Actualizar». Las páginas con formularios para editar no se actualizan
+  // solas nunca: así no se pierde ni un dato escrito.
+  (function () {
+    var main = document.getElementById("contenido");
+    if (!main || !document.querySelector(".sidebar") || !window.fetch || !window.DOMParser) {
+      return;
+    }
+    var EVERY_MS = 60000;
+    var checking = false;
+
+    function hasEditingForm() {
+      var forms = main.querySelectorAll("form");
+      for (var i = 0; i < forms.length; i++) {
+        var method = (forms[i].getAttribute("method") || "get").toLowerCase();
+        if (method === "post" && forms[i].querySelector(
+          "input:not([type=hidden]):not([type=submit]):not([type=button]):not([type=checkbox]), textarea, select"
+        )) {
+          return true;
+        }
+      }
+      return false;
+    }
+
+    function visibleText(scope) {
+      var copy = scope.cloneNode(true);
+      var noise = copy.querySelectorAll(".notice-flash, #hay-cambios, script, style, input[type=hidden]");
+      for (var i = 0; i < noise.length; i++) {
+        noise[i].remove();
+      }
+      return copy.textContent.replace(/\s+/g, " ").trim();
+    }
+
+    function personIsBusy() {
+      var active = document.activeElement;
+      if (active && active !== document.body) {
+        var tag = active.tagName;
+        var kind = (active.type || "").toLowerCase();
+        if (tag === "TEXTAREA" || tag === "SELECT" || active.isContentEditable) {
+          return true;
+        }
+        if (tag === "INPUT" && kind !== "button" && kind !== "submit" && kind !== "checkbox" && kind !== "radio") {
+          return true;
+        }
+      }
+      var fields = main.querySelectorAll("input:not([type=hidden]):not([type=checkbox]):not([type=radio]), textarea");
+      for (var i = 0; i < fields.length; i++) {
+        if (fields[i].value !== fields[i].defaultValue) {
+          return true;
+        }
+      }
+      if (document.querySelector("dialog[open]") || root.classList.contains("menu-open")) {
+        return true;
+      }
+      if (main.querySelector("details[open], [aria-expanded=true]")) {
+        return true;
+      }
+      var selection = window.getSelection && window.getSelection().toString();
+      return !!selection;
+    }
+
+    function showNotice() {
+      if (document.getElementById("hay-cambios")) {
+        return;
+      }
+      var notice = document.createElement("div");
+      notice.id = "hay-cambios";
+      notice.className = "notice notice-info";
+      notice.setAttribute("role", "status");
+      var text = document.createElement("p");
+      text.textContent = "Hay cambios nuevos en esta página.";
+      var button = document.createElement("button");
+      button.type = "button";
+      button.className = "btn btn-quiet";
+      button.textContent = "Actualizar";
+      button.addEventListener("click", function () {
+        window.location.reload();
+      });
+      notice.appendChild(text);
+      notice.appendChild(button);
+      main.insertBefore(notice, main.firstChild);
+    }
+
+    function check() {
+      if (document.hidden || checking || hasEditingForm()) {
+        return;
+      }
+      checking = true;
+      fetch(window.location.href, { credentials: "same-origin", cache: "no-store", headers: { Accept: "text/html" } })
+        .then(function (response) {
+          // Si la sesión venció o la dirección cambió, no se hace nada: la próxima visita lo resuelve.
+          if (!response.ok || response.redirected) {
+            return null;
+          }
+          return response.text();
+        })
+        .then(function (html) {
+          if (!html) {
+            return;
+          }
+          var fresh = new DOMParser().parseFromString(html, "text/html").getElementById("contenido");
+          if (!fresh || visibleText(fresh) === visibleText(main)) {
+            return;
+          }
+          if (personIsBusy()) {
+            showNotice();
+          } else {
+            window.location.reload();
+          }
+        })
+        .catch(function () {
+          /* Sin conexión: se vuelve a intentar en el próximo minuto, sin avisar. */
+        })
+        .then(function () {
+          checking = false;
+        });
+    }
+
+    window.setInterval(check, EVERY_MS);
+  })();
 })();

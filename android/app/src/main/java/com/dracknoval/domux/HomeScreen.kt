@@ -136,6 +136,9 @@ fun HomeScreen(navController: NavController, viewModel: HomeViewModel = viewMode
         }
     }
 
+    // Después de cada acción y cada 45 segundos, los números del inicio se ponen al día en silencio.
+    OnScreenAutoRefresh { refreshScope.launch { viewModel.refreshSummary() } }
+
     DomuxScreenScaffold(
         title = if (Session.isGuard) "Portería" else "Inicio",
         navController = navController,
