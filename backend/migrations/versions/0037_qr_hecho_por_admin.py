@@ -1,7 +1,7 @@
 """El QR de visitas lo puede crear la administración en nombre de un residente.
 
-Revision ID: 0037_qr_creado_por_la_administracion
-Revises: 0036_lista_de_espera_y_recordatorios
+Revision ID: 0037_qr_hecho_por_admin
+Revises: 0036_lista_de_espera
 Create Date: 2026-12-02 18:00:00.000000
 
 """
@@ -9,8 +9,8 @@ from alembic import op
 import sqlalchemy as sa
 
 
-revision = '0037_qr_creado_por_la_administracion'
-down_revision = '0036_lista_de_espera_y_recordatorios'
+revision = '0037_qr_hecho_por_admin'
+down_revision = '0036_lista_de_espera'
 branch_labels = None
 depends_on = None
 
