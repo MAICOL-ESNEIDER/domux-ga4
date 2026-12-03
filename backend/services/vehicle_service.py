@@ -30,7 +30,7 @@ from models import (
     VisitorVehicleEntry,
 )
 from services.unit_rules import current_rules
-from time_utils import utc_now
+from time_utils import format_colombia, utc_now
 from validators import normalize_plate, validate_colombian_plate
 
 #: Cuántos vehículos de residentes devuelve la búsqueda por placa.
@@ -419,6 +419,40 @@ def resident_vehicle_dict(vehicle, last_movement):
         "lastMovementType": last_movement.movement_type if last_movement else None,
         "lastMovementAt": last_movement.to_dict()["createdAt"] if last_movement else None,
     }
+
+
+def known_visitor_plate(plate_text):
+    """Lo que se sabe de una placa de visitante que ya entró antes: tipo de vehículo, a quién visitó y cuántas veces.
+
+    Sirve para llenar solo el formulario de entrada con los vehículos que vuelven seguido. Devuelve None si la
+    placa nunca había entrado o no es una placa completa.
+    """
+    plate = normalize_plate(plate_text) if isinstance(plate_text, str) else ""
+    if len(plate) < 5:
+        return None
+    last = (
+        VisitorVehicleEntry.query.filter_by(plate=plate).order_by(VisitorVehicleEntry.id.desc()).first()
+    )
+    if last is None:
+        return None
+    visit = last.visit
+    return {
+        "plate": plate,
+        "vehicleType": last.vehicle_type,
+        "visitorName": visit.visitor_name if visit is not None else None,
+        "residentName": visit.resident.full_name if visit is not None and visit.resident is not None else None,
+        "apartment": last.apartment.label if last.apartment else None,
+        "times": VisitorVehicleEntry.query.filter_by(plate=plate).count(),
+        "lastEnteredAt": format_colombia(last.entered_at),
+    }
+
+
+def resident_vehicle_counts():
+    """Cuántos vehículos de residentes hay en total, adentro y afuera (por su último movimiento)."""
+    ids = [row[0] for row in db.session.query(Vehicle.id).filter(Vehicle.retired_at.is_(None)).all()]
+    last = _last_movements(ids)
+    inside = sum(1 for vehicle_id in ids if last.get(vehicle_id) is not None and last[vehicle_id].movement_type == "entrada")
+    return {"total": len(ids), "inside": inside, "outside": len(ids) - inside}
 
 
 def search_resident_vehicles(text):

@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -18,6 +19,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -84,6 +86,10 @@ fun VehiclesScreen(
     var selectedTab by remember { mutableIntStateOf(tabs.indexOf(wantedTab).coerceAtLeast(0)) }
     val tab = selectedTab.coerceIn(tabs.indices)
     var pendingExit by remember { mutableStateOf<VisitorVehicleEntryData?>(null) }
+    // Lo que se lleva al formulario de entrada: la placa que no era de un residente o el parqueadero que se tocó.
+    var prefillPlate by remember { mutableStateOf("") }
+    var prefillSpot by remember { mutableIntStateOf(0) }
+    val entryTab = tabs.indexOf("Registrar entrada")
 
     DomuxScreenScaffold(title = "Vehículos", navController = navController) { scaffoldPadding ->
         Column(
@@ -106,7 +112,14 @@ fun VehiclesScreen(
                     state = state,
                     isGuard = isGuard,
                     onRefresh = { viewModel.refreshBoard() },
-                    onExit = { pendingExit = it }
+                    onExit = { pendingExit = it },
+                    // Tocar un parqueadero libre lleva al formulario con ese parqueadero ya elegido.
+                    onAssign = { spot ->
+                        if (entryTab >= 0) {
+                            prefillSpot = spot.id
+                            selectedTab = entryTab
+                        }
+                    }
                 )
 
                 "Registrar entrada" -> VehicleEntrySection(
@@ -114,7 +127,10 @@ fun VehiclesScreen(
                     state = state,
                     onSearchVisits = { viewModel.loadCandidates(it) },
                     onRegister = { viewModel.registerEntry(it) },
-                    onMessage = { viewModel.showNotice(it) }
+                    onMessage = { viewModel.showNotice(it) },
+                    onPlateTyped = { viewModel.lookupKnownPlate(it) },
+                    initialPlate = prefillPlate,
+                    initialSpotId = prefillSpot
                 )
 
                 "Residentes" -> ResidentVehiclesSection(
@@ -123,6 +139,13 @@ fun VehiclesScreen(
                     isGuard = isGuard,
                     onSearch = { viewModel.searchResidentVehicles(it) },
                     onMovement = { vehicle, type -> viewModel.registerResidentMovement(vehicle, type) },
+                    onRegisterAsVisitor = { plate ->
+                        if (entryTab >= 0) {
+                            prefillPlate = plate
+                            selectedTab = entryTab
+                        }
+                    },
+                    onOpened = { viewModel.refreshResidentCounts() },
                     initialText = initialSearch
                 )
 
@@ -196,7 +219,8 @@ private fun SpotBoardSection(
     state: VehiclesUiState,
     isGuard: Boolean,
     onRefresh: () -> Unit,
-    onExit: (VisitorVehicleEntryData) -> Unit
+    onExit: (VisitorVehicleEntryData) -> Unit,
+    onAssign: (VisitorSpotItem) -> Unit = {}
 ) {
     val board = state.board
     // El ícono de recargar de la barra de arriba vuelve a pedir el tablero de parqueaderos.
@@ -241,7 +265,7 @@ private fun SpotBoardSection(
                 }
             }
             items(board.spots.orEmpty(), key = { "spot-${it.id}" }) { spot ->
-                SpotCard(spot, board.suggestedSpotId == spot.id, isGuard, state.busy, onExit)
+                SpotCard(spot, board.suggestedSpotId == spot.id, isGuard, state.busy, onExit, onAssign)
             }
             val withoutSpot = board.withoutSpot.orEmpty()
             if (withoutSpot.isNotEmpty()) {
@@ -266,7 +290,8 @@ private fun SpotCard(
     suggested: Boolean,
     isGuard: Boolean,
     busy: Boolean,
-    onExit: (VisitorVehicleEntryData) -> Unit
+    onExit: (VisitorVehicleEntryData) -> Unit,
+    onAssign: (VisitorSpotItem) -> Unit = {}
 ) {
     val entry = spot.entry
     DomuxCard(Modifier.fillMaxWidth()) {
@@ -301,6 +326,14 @@ private fun SpotCard(
             }
             if (!spot.isOccupied && suggested) {
                 Text("Es el que se sugiere al próximo vehículo.", style = MaterialTheme.typography.bodySmall)
+            }
+            // Un parqueadero libre se toca para asignárselo a un vehículo que llega.
+            if (!spot.isOccupied && isGuard) {
+                OutlinedButton(
+                    onClick = { onAssign(spot) },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) { Text("Asignar a un vehículo que llega") }
             }
             if (entry != null) {
                 VehicleEntryDetails(entry, showSpot = false)
@@ -371,9 +404,13 @@ private fun VehicleEntrySection(
     state: VehiclesUiState,
     onSearchVisits: (String) -> Unit,
     onRegister: (RegisterVehicleEntryRequest) -> Unit,
-    onMessage: (String) -> Unit
+    onMessage: (String) -> Unit,
+    onPlateTyped: (String) -> Unit = {},
+    // La placa o el parqueadero que traen de otra pestaña (vacío / 0 si no traen nada).
+    initialPlate: String = "",
+    initialSpotId: Int = 0
 ) {
-    var plate by rememberSaveable { mutableStateOf("") }
+    var plate by rememberSaveable { mutableStateOf(cleanPlate(initialPlate)) }
     var visitSearch by rememberSaveable { mutableStateOf("") }
     var selectedVisit by remember { mutableStateOf<Visit?>(null) }
     // AUTO_SPOT = el primero libre; NO_SPOT = sin parqueadero; otro valor = id del parqueadero elegido.
@@ -382,6 +419,16 @@ private fun VehicleEntrySection(
     var attempted by rememberSaveable { mutableStateOf(false) }
     var handled by rememberSaveable { mutableStateOf(state.entryRegistrations) }
 
+    LaunchedEffect(initialPlate) { if (initialPlate.isNotBlank()) plate = cleanPlate(initialPlate) }
+    // Si la placa ya había entrado, se llena sola el tipo de vehículo (con una pausa para no consultar en cada letra).
+    LaunchedEffect(plate) {
+        if (plate.length >= 5) delay(400)
+        onPlateTyped(plate)
+    }
+    LaunchedEffect(state.knownPlate) {
+        state.knownPlate?.takeIf { it.plate == plate }?.let { vehicleType = it.vehicleType }
+    }
+    LaunchedEffect(initialSpotId) { if (initialSpotId > 0) spotChoice = initialSpotId }
     // Las visitas autorizadas que se pueden elegir, con una pausa para no consultar en cada letra.
     LaunchedEffect(visitSearch) {
         if (visitSearch.isNotBlank()) delay(300)
@@ -496,6 +543,13 @@ private fun VehicleEntrySection(
                     }
                 }
 
+                state.knownPlate?.takeIf { it.plate == plate }?.let { known ->
+                    Text(
+                        "Esta placa ya entró ${known.times} ${if (known.times == 1) "vez" else "veces"}" +
+                            (known.apartment?.let { " · visitó $it" } ?: ""),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
                 Text("Tipo de vehículo", style = MaterialTheme.typography.labelLarge)
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     FilterChip(selected = vehicleType == "carro", onClick = { vehicleType = "carro" }, label = { Text("Carro") })
@@ -573,9 +627,12 @@ private fun ResidentVehiclesSection(
     isGuard: Boolean,
     onSearch: (String) -> Unit,
     onMovement: (ResidentVehicleItem, String) -> Unit,
+    onRegisterAsVisitor: (String) -> Unit = {},
+    onOpened: () -> Unit = {},
     initialText: String = ""
 ) {
     var text by rememberSaveable { mutableStateOf(cleanPlate(initialText)) }
+    LaunchedEffect(Unit) { onOpened() }
     val canSearch = text.trim().length >= VehiclesViewModel.MIN_PLATE_SEARCH
     // Con menos de 2 caracteres no se muestran resultados viejos de una búsqueda anterior.
     val shown = if (canSearch) state.residentVehicles else emptyList<ResidentVehicleItem>()
@@ -590,6 +647,12 @@ private fun ResidentVehiclesSection(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
+        state.residentCounts?.let { counts ->
+            Text(
+                "Adentro: ${counts.inside} · Afuera: ${counts.outside} · Total: ${counts.total}",
+                style = MaterialTheme.typography.titleSmall
+            )
+        }
         OutlinedTextField(
             value = text,
             onValueChange = { text = cleanPlate(it) },
@@ -614,6 +677,15 @@ private fun ResidentVehiclesSection(
                             else -> "Buscando..."
                         }
                     )
+                }
+                // La placa no es de un residente: casi seguro es de una visita; se pasa al registro de visitantes.
+                if (isGuard && canSearch && state.residentSearched && !state.residentLoading && text.length >= 5) {
+                    item {
+                        Button(
+                            onClick = { onRegisterAsVisitor(text) },
+                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                        ) { Text("Registrar $text como visitante") }
+                    }
                 }
             }
             items(shown, key = { "resident-vehicle-${it.id}" }) { vehicle ->
@@ -661,13 +733,16 @@ private fun ResidentVehicleCard(
                 style = MaterialTheme.typography.bodySmall
             )
             if (isGuard) {
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TextButton(onClick = { onMovement(vehicle, "entrada") }, enabled = !busy) {
-                        Text("Registrar entrada")
-                    }
-                    TextButton(onClick = { onMovement(vehicle, "salida") }, enabled = !busy) {
-                        Text("Registrar salida")
-                    }
+                // Un solo botón: si está afuera, entra; si está adentro, sale. Para corregir un error hay otro más pequeño.
+                val next = if (vehicle.isInside) "salida" else "entrada"
+                val other = if (vehicle.isInside) "entrada" else "salida"
+                Button(
+                    onClick = { onMovement(vehicle, next) },
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                ) { Text(if (vehicle.isInside) "Registrar salida" else "Registrar entrada") }
+                TextButton(onClick = { onMovement(vehicle, other) }, enabled = !busy) {
+                    Text("Por error: registrar $other")
                 }
             }
         }

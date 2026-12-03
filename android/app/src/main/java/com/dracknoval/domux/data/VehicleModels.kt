@@ -78,6 +78,21 @@ data class VehicleEntriesListResponse(
 )
 
 /** Vehículo de un residente, con su apartamento y si está adentro según su último movimiento (HU-040). */
+/** Lo que se sabe de una placa que ya entró antes como visitante. */
+data class KnownVisitorPlate(
+    val plate: String = "",
+    val vehicleType: String = "carro",
+    val visitorName: String? = null,
+    val residentName: String? = null,
+    val apartment: String? = null,
+    val times: Int = 0
+)
+
+data class KnownVisitorPlateResponse(val known: KnownVisitorPlate? = null)
+
+/** Cuántos vehículos de residentes hay en total, adentro y afuera. */
+data class ResidentVehicleCounts(val total: Int = 0, val inside: Int = 0, val outside: Int = 0)
+
 data class ResidentVehicleItem(
     val id: Int,
     val plate: String,

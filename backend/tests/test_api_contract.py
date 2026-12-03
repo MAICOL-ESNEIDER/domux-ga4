@@ -794,6 +794,8 @@ class ContractContentTests(unittest.TestCase):
             "counts": "true", "pageSize": 10,
         })
         self.call(guard, "GET", "/api/resident-vehicles", query={"search": "KLM"})
+        self.call(guard, "GET", "/api/resident-vehicles/summary")
+        self.call(guard, "GET", "/api/vehicle-entries/known", query={"plate": "KLM456"})
         # El buscador general (HU-089): con todo cargado, cada grupo tiene que cumplir el contrato.
         found = self.data(admin, "GET", "/api/search", query={"q": "Rosa"})
         self.assertTrue({group["type"] for group in found["groups"]} >= {"personas", "pqrs", "paquetes", "visitas"})

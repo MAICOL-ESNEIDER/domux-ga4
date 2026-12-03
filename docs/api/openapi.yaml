@@ -6209,6 +6209,47 @@ paths:
           $ref: '#/components/responses/Unauthorized'
         '403':
           $ref: '#/components/responses/Forbidden'
+  /api/resident-vehicles/summary:
+    get:
+      tags:
+      - Vehículos
+      summary: Contar los vehículos de residentes (adentro y afuera)
+      description: |-
+        **Quién puede usarla:** Portería y administración.
+
+        «Adentro» es el vehículo cuyo último movimiento es una entrada.
+      operationId: vehiclesResidentVehiclesSummary
+      x-endpoint: vehicles.resident_vehicles_summary
+      x-roles:
+      - ADMIN
+      - GUARD
+      security:
+      - bearerAuth: []
+      responses:
+        '200':
+          description: Los números
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - total
+                - inside
+                - outside
+                properties:
+                  total:
+                    type: integer
+                    description: Vehículos de residentes vigentes
+                  inside:
+                    type: integer
+                    description: Los que están adentro ahora
+                  outside:
+                    type: integer
+                    description: Los que están afuera
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
   /api/resident-vehicles/{plate}/movements:
     post:
       tags:
@@ -7164,6 +7205,73 @@ paths:
                         type: integer
         '400':
           $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+  /api/vehicle-entries/known:
+    get:
+      tags:
+      - Vehículos
+      summary: Consultar si una placa de visitante ya había entrado
+      description: |-
+        **Quién puede usarla:** Solo portería.
+
+        Si la placa ya entró antes, dice el tipo de vehículo y a quién visitó la última vez, para llenar el formulario de entrada. Si no, `known` viene en `null`.
+      operationId: vehiclesKnownVisitorPlate
+      x-endpoint: vehicles.known_visitor_plate
+      x-roles:
+      - GUARD
+      security:
+      - bearerAuth: []
+      parameters:
+      - name: plate
+        in: query
+        required: true
+        description: La placa completa (al menos 5 caracteres)
+        schema:
+          type: string
+      responses:
+        '200':
+          description: Lo que se sabe de la placa
+          content:
+            application/json:
+              schema:
+                type: object
+                required:
+                - known
+                properties:
+                  known:
+                    type: object
+                    nullable: true
+                    required:
+                    - plate
+                    - vehicleType
+                    - times
+                    properties:
+                      plate:
+                        type: string
+                      vehicleType:
+                        type: string
+                        enum:
+                        - carro
+                        - moto
+                      visitorName:
+                        type: string
+                        nullable: true
+                      residentName:
+                        type: string
+                        nullable: true
+                      apartment:
+                        type: string
+                        nullable: true
+                      times:
+                        type: integer
+                        description: Cuántas veces ha entrado
+                      lastEnteredAt:
+                        type: string
+                        description: Hora de Colombia, AAAA-MM-DD HH:MM
+                        nullable: true
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':

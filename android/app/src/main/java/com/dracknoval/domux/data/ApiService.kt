@@ -546,6 +546,12 @@ interface ApiService {
         @Path("id") id: Int
     ): Response<VehicleEntryResponse>
 
+    @GET("api/vehicle-entries/known")
+    suspend fun getKnownVisitorPlate(
+        @Header("Authorization") auth: String,
+        @Query("plate") plate: String
+    ): Response<KnownVisitorPlateResponse>
+
     @GET("api/vehicle-entries")
     suspend fun getVehicleEntries(
         @Header("Authorization") auth: String,
@@ -557,6 +563,11 @@ interface ApiService {
         @Query("page") page: Int = 1,
         @Query("pageSize") pageSize: Int = 25
     ): Response<VehicleEntriesListResponse>
+
+    @GET("api/resident-vehicles/summary")
+    suspend fun getResidentVehicleSummary(
+        @Header("Authorization") auth: String
+    ): Response<ResidentVehicleCounts>
 
     @GET("api/resident-vehicles")
     suspend fun searchResidentVehicles(

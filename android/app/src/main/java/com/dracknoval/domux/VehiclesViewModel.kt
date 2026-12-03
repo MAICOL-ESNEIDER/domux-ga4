@@ -3,6 +3,8 @@ package com.dracknoval.domux
 import androidx.lifecycle.viewModelScope
 import com.dracknoval.domux.data.ParkingSpotData
 import com.dracknoval.domux.data.RegisterVehicleEntryRequest
+import com.dracknoval.domux.data.KnownVisitorPlate
+import com.dracknoval.domux.data.ResidentVehicleCounts
 import com.dracknoval.domux.data.ResidentVehicleItem
 import com.dracknoval.domux.data.RetrofitClient
 import com.dracknoval.domux.data.VehicleMovementRequest
@@ -38,6 +40,10 @@ data class VehiclesUiState(
     // Vehículos de residentes encontrados por placa (HU-040).
     val residentVehicles: List<ResidentVehicleItem> = emptyList(),
     val residentSearched: Boolean = false,
+    // Cuántos vehículos de residentes hay adentro y afuera (null mientras no se han pedido).
+    val residentCounts: ResidentVehicleCounts? = null,
+    // Lo que se sabe de la placa que se está escribiendo en «Registrar entrada» (null si es nueva).
+    val knownPlate: KnownVisitorPlate? = null,
     val residentLoading: Boolean = false,
     // Historial de entradas de vehículos visitantes (HU-041).
     val entries: List<VisitorVehicleEntryData> = emptyList(),
@@ -274,6 +280,26 @@ class VehiclesViewModel : DomuxViewModel() {
         }
     }
 
+    /** Mira si la placa ya había entrado antes, para llenar el tipo de vehículo y avisar a quién visitó. */
+    fun lookupKnownPlate(plate: String) {
+        if (plate.length < 5) {
+            _state.update { it.copy(knownPlate = null) }
+            return
+        }
+        viewModelScope.launch {
+            val response = attempt("No se pudo consultar la placa") { api.getKnownVisitorPlate(auth(), plate) } ?: return@launch
+            _state.update { it.copy(knownPlate = response.body()?.known) }
+        }
+    }
+
+    /** Los números de arriba de «Residentes»: cuántos vehículos hay adentro y cuántos afuera. */
+    fun refreshResidentCounts() {
+        viewModelScope.launch {
+            val response = attempt("No se pudieron contar los vehículos") { api.getResidentVehicleSummary(auth()) } ?: return@launch
+            response.body()?.let { counts -> _state.update { it.copy(residentCounts = counts) } }
+        }
+    }
+
     fun registerResidentMovement(vehicle: ResidentVehicleItem, type: String) {
         viewModelScope.launch {
             val response = withBusy {
@@ -291,6 +317,7 @@ class VehiclesViewModel : DomuxViewModel() {
                     old.copy(residentVehicles = old.residentVehicles.map { if (it.id == updated.id) updated else it })
                 }
             }
+            refreshResidentCounts()
         }
     }
 
