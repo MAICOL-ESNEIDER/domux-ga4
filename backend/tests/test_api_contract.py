@@ -655,6 +655,12 @@ class ContractContentTests(unittest.TestCase):
             "message": "¿Se puede usar el parlante?",
         })
         self.call(admin, "PUT", f"/api/reservations/{reservation['id']}/status", json={"status": "aprobada"})
+        waiting = self.data(resident, "POST", "/api/reservations/waitlist", expect=201, json={
+            "commonAreaId": self.area_id, "date": day.isoformat(), "timeSlot": "08:00-10:00",
+        })["waitlistEntry"]
+        self.call(resident, "GET", "/api/reservations/waitlist")
+        self.call(resident, "DELETE", f"/api/reservations/waitlist/{waiting['id']}")
+        self.call(admin, "GET", "/api/reservations/day", query={"date": day.isoformat()})
         self.call(resident, "PUT", f"/api/reservations/{by_admin['id']}/cancel")
 
         # La administración agrega una zona, la cierra con un motivo (nadie reserva mientras tanto), la abre y la retira.

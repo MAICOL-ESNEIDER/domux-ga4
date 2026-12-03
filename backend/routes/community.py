@@ -18,6 +18,7 @@ from models import (
     PqrsSatisfaction,
     Reservation,
     ReservationMessage,
+    ReservationWaitlist,
     User,
 )
 from routes.common import bool_arg, downloadable, json_body, json_object, page_args, save_changes
@@ -50,8 +51,11 @@ from services.reservation_service import (
     LIMIT_RESERVATION_STATUSES,
     PENDING_RESERVATION_STATUSES,
     month_calendar,
+    notify_waitlist,
     reservation_availability,
     reservation_conflicts,
+    reservations_of_day,
+    waitlist_entry_taken,
     weekly_reservation_count,
 )
 from services.zone_rules import (
@@ -1224,6 +1228,8 @@ def update_reservation_status(res_id):
             f"fue {status}.",
             "reservation",
         )
+    if status == "rechazada" and previous_status != status:
+        notify_waitlist(reservation)
     try:
         db.session.commit()
     except IntegrityError:
@@ -1301,6 +1307,98 @@ def add_reservation_message(res_id):
     }), 201
 
 
+@bp.get("/reservations/day")
+@token_required
+@role_required("GUARD", "ADMIN")
+def get_reservations_of_day():
+    """Las reservas confirmadas de un día, para que portería sepa quién usa cada zona y a qué hora."""
+    day = request.args.get("date") or colombia_today().isoformat()
+    try:
+        date.fromisoformat(day)
+    except ValueError:
+        return error_response(400, "La fecha debe ser AAAA-MM-DD.")
+    items = reservations_of_day(day)
+    return jsonify({
+        "date": day,
+        "reservations": [
+            {
+                "id": item.id,
+                "commonAreaName": item.common_area.name if item.common_area else None,
+                "timeSlot": item.time_slot,
+                "attendees": item.attendees,
+                "residentName": item.resident.full_name if item.resident else None,
+                "apartment": item.resident.apartment if item.resident else None,
+            }
+            for item in items
+        ],
+    })
+
+
+@bp.get("/reservations/waitlist")
+@token_required
+@role_required("RESIDENT")
+def get_waitlist():
+    """Los horarios que el residente está esperando (solo de hoy en adelante)."""
+    today = colombia_today().isoformat()
+    entries = (
+        ReservationWaitlist.query.filter(
+            ReservationWaitlist.resident_id == g.current_user.id, ReservationWaitlist.date >= today
+        )
+        .order_by(ReservationWaitlist.date, ReservationWaitlist.time_slot)
+        .all()
+    )
+    return jsonify({"waitlist": [entry.to_dict() for entry in entries]})
+
+
+@bp.post("/reservations/waitlist")
+@token_required
+@role_required("RESIDENT")
+def join_waitlist():
+    """Pone al residente en la lista de espera de un horario que hoy está ocupado."""
+    data, failure = json_body()
+    if failure:
+        return failure
+    validation_error = require_non_empty_fields(data, (("date", "fecha"), ("timeSlot", "horario")))
+    if validation_error:
+        return error_response(400, validation_error)
+    area_id = data.get("commonAreaId")
+    if not isinstance(area_id, int) or isinstance(area_id, bool):
+        return error_response(400, "Selecciona una zona común válida")
+    area = db.session.get(CommonArea, area_id)
+    if area is None or area.is_retired:
+        return error_response(400, "Selecciona una zona común válida")
+    if error := validate_future_or_today_date(data["date"]):
+        return error_response(400, error)
+    if error := _zone_request_error(area, data):
+        return error
+    if not reservation_conflicts(area.id, data["date"], data["timeSlot"]):
+        return error_response(409, "Ese horario está libre: resérvalo directamente.")
+    if waitlist_entry_taken(g.current_user.id, area.id, data["date"], data["timeSlot"]):
+        return error_response(409, "Ya estás en la lista de espera de ese horario.")
+    entry = ReservationWaitlist(
+        resident_id=g.current_user.id, common_area_id=area.id, date=data["date"], time_slot=data["timeSlot"]
+    )
+    db.session.add(entry)
+    db.session.commit()
+    return jsonify({
+        "message": "Quedaste en la lista de espera. Te avisamos si el horario se libera.",
+        "waitlistEntry": entry.to_dict(),
+    }), 201
+
+
+@bp.delete("/reservations/waitlist/<int:entry_id>")
+@token_required
+@role_required("RESIDENT")
+def leave_waitlist(entry_id):
+    """El residente sale de la lista de espera de un horario."""
+    entry = db.session.get(ReservationWaitlist, entry_id)
+    if entry is None or entry.resident_id != g.current_user.id:
+        return error_response(404, "No estás en esa lista de espera.")
+    db.session.delete(entry)
+    db.session.commit()
+    return jsonify({"message": "Saliste de la lista de espera."})
+
+
 @bp.put("/reservations/<int:res_id>/cancel")
 @token_required
 @role_required("RESIDENT", "ADMIN")
@@ -1346,5 +1444,6 @@ def cancel_reservation(res_id):
             "Administración canceló tu reserva.",
             "reservation",
         )
+    notify_waitlist(reservation)
     db.session.commit()
     return jsonify({"message": "Reserva cancelada", "reservation": reservation.to_dict()})

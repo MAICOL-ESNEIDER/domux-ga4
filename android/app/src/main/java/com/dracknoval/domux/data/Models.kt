@@ -442,6 +442,33 @@ data class ReservationMessageItem(
     val mediaDownloadable: Boolean = false
 )
 data class ReservationsListResponse(val reservations: List<Reservation>?)
+/** Un horario ocupado que el residente espera por si se libera. */
+data class WaitlistEntry(
+    val id: Int,
+    val commonAreaId: Int,
+    val commonAreaName: String? = null,
+    val date: String,
+    val timeSlot: String
+)
+
+data class WaitlistResponse(val waitlist: List<WaitlistEntry>? = null)
+
+data class JoinWaitlistRequest(val commonAreaId: Int, val date: String, val timeSlot: String)
+
+data class JoinWaitlistResponse(val message: String? = null, val waitlistEntry: WaitlistEntry? = null)
+
+/** Una reserva confirmada vista desde portería o administración, en la lista «de hoy». */
+data class DayReservation(
+    val id: Int,
+    val commonAreaName: String? = null,
+    val timeSlot: String,
+    val attendees: Int? = null,
+    val residentName: String? = null,
+    val apartment: String? = null
+)
+
+data class ReservationDayResponse(val date: String? = null, val reservations: List<DayReservation>? = null)
+
 data class CreateReservationRequest(
     val commonAreaId: Int,
     val date: String,

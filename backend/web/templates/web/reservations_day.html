@@ -1,0 +1,46 @@
+{% extends "web/base.html" %}
+{% set page_title = "Reservas del día" %}
+
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Reservas del día</h1>
+    <p>{{ plural(items|length, "reserva confirmada", "reservas confirmadas") }}{% if day %} el {{ day|date_es }}{% endif %}.</p>
+  </div>
+  <div class="actions">
+    <a class="btn btn-quiet" href="{{ url_for('web.reservations_list') }}">Volver a las reservas</a>
+  </div>
+</div>
+
+<form method="get" class="filter-form" action="{{ url_for('web.reservations_day') }}">
+  <div class="field">
+    <label for="fecha">Día</label>
+    <input id="fecha" name="fecha" type="date" value="{{ day }}">
+  </div>
+  <button class="btn" type="submit">Ver</button>
+</form>
+
+{% if items %}
+<div class="table-wrap">
+  <table class="table-stack">
+    <caption class="sr-only">Reservas confirmadas del día</caption>
+    <thead>
+      <tr><th scope="col">Hora</th><th scope="col">Zona</th><th scope="col">Residente</th><th scope="col">Apartamento</th><th scope="col">Personas</th></tr>
+    </thead>
+    <tbody>
+      {% for item in items %}
+      <tr>
+        <td data-label="Hora">{{ item.timeSlot }}</td>
+        <td data-label="Zona">{{ item.commonAreaName or "—" }}</td>
+        <td data-label="Residente">{{ item.residentName or "—" }}</td>
+        <td data-label="Apartamento">{{ item.apartment or "—" }}</td>
+        <td data-label="Personas">{{ item.attendees if item.attendees else "—" }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% else %}
+<p class="help">No hay reservas confirmadas ese día.</p>
+{% endif %}
+{% endblock %}

@@ -14,7 +14,15 @@ from datetime import timedelta
 from sqlalchemy import update
 
 from extensions import db
-from models import PACKAGE_REMINDER_HOURS, PACKAGE_REMINDER_MAX, PackageItem, User, Visit, VisitorVehicleEntry
+from models import (
+    PACKAGE_REMINDER_HOURS,
+    PACKAGE_REMINDER_MAX,
+    PackageItem,
+    Reservation,
+    User,
+    Visit,
+    VisitorVehicleEntry,
+)
 from services.notification_service import notify_user
 from services.unit_rules import current_rules
 from time_utils import to_colombia, utc_now
@@ -187,10 +195,74 @@ def alert_package_reminders(now=None):
     return sent
 
 
+#: Cuántas horas antes de empezar se manda el segundo recordatorio de una reserva.
+RESERVATION_REMINDER_HOURS = 3
+
+
+def _slot_start_minutes(time_slot):
+    """Minutos desde la medianoche a los que empieza el rango «HH:MM-HH:MM»; None si no tiene ese formato."""
+    try:
+        hours, minutes = time_slot.split("-")[0].split(":")
+        return int(hours) * 60 + int(minutes)
+    except (AttributeError, ValueError):
+        return None
+
+
+def alert_reservation_reminders(now=None):
+    """Recuerda al residente sus reservas confirmadas: el día antes y unas horas antes de empezar.
+
+    Cada recordatorio se manda una sola vez. Devuelve cuántos mandó. No hace commit: lo hace run_alerts.
+    """
+    now = now or utc_now()
+    local_now = to_colombia(now)
+    today = local_now.date()
+    tomorrow = today + timedelta(days=1)
+    candidates = Reservation.query.filter(
+        Reservation.date.in_((today.isoformat(), tomorrow.isoformat())),
+        Reservation.status.in_(("activa", "aprobada")),
+        Reservation.is_archived.is_(False),
+    ).all()
+    sent = 0
+    for reservation in candidates:
+        zone = reservation.common_area.name if reservation.common_area else "la zona común"
+        if reservation.date == tomorrow.isoformat():
+            if reservation.reminder_day_sent_at is None and _claim(
+                Reservation, reservation.id, Reservation.reminder_day_sent_at, now
+            ):
+                notify_user(
+                    reservation.resident_id,
+                    "Mañana tienes una reserva",
+                    f"Mañana tienes {zone} de {reservation.time_slot}.",
+                    "reservation",
+                )
+                sent += 1
+            continue
+        start = _slot_start_minutes(reservation.time_slot)
+        if start is None:
+            continue
+        minutes_left = start - (local_now.hour * 60 + local_now.minute)
+        if 0 < minutes_left <= RESERVATION_REMINDER_HOURS * 60 and _claim(
+            Reservation, reservation.id, Reservation.reminder_hours_sent_at, now
+        ):
+            notify_user(
+                reservation.resident_id,
+                "Tu reserva empieza pronto",
+                f"Hoy tienes {zone} de {reservation.time_slot}.",
+                "reservation",
+            )
+            sent += 1
+    return sent
+
+
 def run_alerts(now=None):
     """Revisa todas las alertas pendientes y guarda los avisos; devuelve cuántos generó."""
     now = now or utc_now()
-    total = alert_overdue_vehicles(now) + alert_overstays(now) + alert_package_reminders(now)
+    total = (
+        alert_overdue_vehicles(now)
+        + alert_overstays(now)
+        + alert_package_reminders(now)
+        + alert_reservation_reminders(now)
+    )
     if total:
         db.session.commit()
     return total

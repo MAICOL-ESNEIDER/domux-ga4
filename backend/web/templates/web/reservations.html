@@ -12,11 +12,10 @@
     <h1>Reservas</h1>
     <p>{{ plural(total, "reserva", "reservas") }}{% if filtered %} con esos filtros{% endif %}.{% if filters.estado in ("por_aprobar", "todas") %} Las que esperan tu decisión van primero, la de fecha más próxima antes.{% endif %}</p>
   </div>
-  {% if excel_url %}
   <div class="actions">
-    <a class="btn btn-quiet" href="{{ excel_url }}">Descargar Excel</a>
+    <a class="btn btn-quiet" href="{{ url_for('web.reservations_day') }}">Ver las reservas de hoy</a>
+    {% if excel_url %}<a class="btn btn-quiet" href="{{ excel_url }}">Descargar Excel</a>{% endif %}
   </div>
-  {% endif %}
 </div>
 
 {% if closed_zones %}

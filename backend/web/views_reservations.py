@@ -170,6 +170,20 @@ def reservations_list():
     return _page()
 
 
+@bp.get("/reservas/dia")
+@login_required
+def reservations_day():
+    """Las reservas aprobadas de un día (hoy si no se elige otro): quién usa cada zona y a qué hora."""
+    chosen = request.args.get("fecha", "").strip()
+    result = Api(g.web_user).get("/api/reservations/day", **({"date": chosen} if chosen else {}))
+    if not result.ok:
+        flash(result.error, "error")
+    return render_template(
+        "web/reservations_day.html",
+        day=result.get("date", chosen), items=result.get("reservations", []),
+    )
+
+
 @bp.get("/reservas/<int:res_id>")
 @login_required
 def reservation_detail(res_id):
