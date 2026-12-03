@@ -625,9 +625,9 @@ fun VisitRegistrationSection(
     }
 }
 
-private const val DOCUMENT_GIVEN = "dio"
-private const val DOCUMENT_REFUSED = "no"
-private const val DOCUMENT_MISSING_TEXT =
+internal const val DOCUMENT_GIVEN = "dio"
+internal const val DOCUMENT_REFUSED = "no"
+internal const val DOCUMENT_MISSING_TEXT =
     "Pide el documento a la persona. Si no lo quiere dar, marca «No quiso darlo»."
 
 /**
@@ -636,7 +636,7 @@ private const val DOCUMENT_MISSING_TEXT =
  * lo quiere dar, queda anotado así. Con las dos opciones la visita se registra.
  */
 @Composable
-private fun VisitorDocumentSection(
+fun VisitorDocumentSection(
     choice: String,
     onChoice: (String) -> Unit,
     document: String,

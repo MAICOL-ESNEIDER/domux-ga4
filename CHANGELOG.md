@@ -18,6 +18,15 @@ administración.
 
 ### Añadido
 
+**Vehículos: registrar entrada por placa**
+- En «Registrar entrada», la app busca la placa sola cuando está completa (6 caracteres). Si es de un residente, muestra los residentes de ese apartamento, el guardia elige quién conduce y marca «Entró» o «Salió»; el movimiento guarda quién lo conducía. Si es de visitantes que ya están adentro o esperando, sigue con ellos (salida, autorización, entrada del vehículo). Si no está registrada, sale «Registrar visitante» con los datos del vehículo, el parqueadero y el apartamento, y se pueden agregar varias personas que llegan en el mismo vehículo (hasta 8): todas quedan con el mismo vehículo y parqueadero. Cada persona sigue siendo una visita del residente y el vehículo entra cuando se autoriza una (RN-010). Servidor: `GET /api/vehicle-entries/lookup`, `POST /api/vehicle-arrivals`, `driverId` en el movimiento y la migración 0038.
+
+**Visitas pendientes: botón «Llamar»**
+- Junto a «Sí autorizó» y «No autorizó», el guardia tiene «Llamar»: abre el marcador del celular con el teléfono del residente (no llama solo y no pide permiso). Si el residente no dejó teléfono, el botón sale desactivado con un aviso. La visita ahora trae `residentPhone` mientras está pendiente.
+
+**Paquetes: el código de entrega es solo del residente**
+- El botón «Generar código nuevo» (y su aviso) ya no lo ve el administrador ni el guardia; el servidor ya lo rechazaba con 403 para quien no es el residente dueño.
+
 **Descarga e instalación de la app sin tropiezos**
 - La dirección del QR del póster (`/descargar`) ahora es una página: la descarga empieza sola y explica, en pocos pasos, cómo instalar la app y qué hacer con los avisos de Android (versión anterior instalada, permiso de apps desconocidas, aviso de Google Play Protect, descarga incompleta o enlace abierto dentro de otra app). El archivo queda en `/descargar/domux.apk`.
 - La versión de pruebas (la que arma Android Studio o GitHub sin firmar) se instala como otra app, «DOMUX pruebas». Antes tenía el mismo identificador que la app firmada y Android no dejaba instalar una encima de la otra («el paquete entra en conflicto con un paquete existente»). Quien ya tenga instalada una versión de pruebas vieja debe desinstalarla una vez.

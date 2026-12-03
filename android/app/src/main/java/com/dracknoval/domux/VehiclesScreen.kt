@@ -47,10 +47,6 @@ import com.dracknoval.domux.data.VisitorSpotItem
 import com.dracknoval.domux.data.VisitorVehicleEntryData
 import kotlinx.coroutines.delay
 
-// Opciones del parqueadero al registrar una entrada. Los parqueaderos reales tienen id desde 1.
-private const val AUTO_SPOT = 0
-private const val NO_SPOT = -1
-
 /** Un texto de placa limpio: mayúsculas, sin espacios ni guiones, máximo 7 caracteres. */
 private fun cleanPlate(text: String): String =
     text.uppercase().filter { it.isLetterOrDigit() }.take(7)
@@ -126,10 +122,12 @@ fun VehiclesScreen(
                 "Registrar entrada" -> VehicleEntrySection(
                     modifier = Modifier.weight(1f),
                     state = state,
-                    onSearchVisits = { viewModel.loadCandidates(it) },
-                    onRegister = { viewModel.registerEntry(it) },
+                    onPlateTyped = { viewModel.lookupPlate(it) },
+                    onRegisterVehicle = { viewModel.registerEntry(it) },
+                    onRegisterArrival = { request, done -> viewModel.registerArrival(request, done) },
+                    onMovement = { vehicle, type, driver -> viewModel.registerResidentMovement(vehicle, type, driver) },
+                    onExit = { pendingExit = it },
                     onMessage = { viewModel.showNotice(it) },
-                    onPlateTyped = { viewModel.lookupKnownPlate(it) },
                     initialPlate = prefillPlate,
                     initialSpotId = prefillSpot
                 )
@@ -352,7 +350,7 @@ private fun SpotCard(
 
 /** Las líneas de una entrada de vehículo: placa, visita, apartamento y cuánto lleva adentro. */
 @Composable
-private fun VehicleEntryDetails(entry: VisitorVehicleEntryData, showSpot: Boolean) {
+internal fun VehicleEntryDetails(entry: VisitorVehicleEntryData, showSpot: Boolean) {
     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
         Text("Placa ${entry.plate}", style = MaterialTheme.typography.titleSmall)
         Text("Visita: ${entry.visitorName.orEmpty()} · ${entry.residentName.orEmpty()} · ${entry.apartment.orEmpty()}")
@@ -402,224 +400,6 @@ private fun VehicleEntryCard(
 // ---------------------------------------------------------------------------
 // Entrada de un vehículo visitante (HU-035, HU-036 y HU-039)
 // ---------------------------------------------------------------------------
-
-@Composable
-private fun VehicleEntrySection(
-    modifier: Modifier,
-    state: VehiclesUiState,
-    onSearchVisits: (String) -> Unit,
-    onRegister: (RegisterVehicleEntryRequest) -> Unit,
-    onMessage: (String) -> Unit,
-    onPlateTyped: (String) -> Unit = {},
-    // La placa o el parqueadero que traen de otra pestaña (vacío / 0 si no traen nada).
-    initialPlate: String = "",
-    initialSpotId: Int = 0
-) {
-    var plate by rememberSaveable { mutableStateOf(cleanPlate(initialPlate)) }
-    var visitSearch by rememberSaveable { mutableStateOf("") }
-    var selectedVisit by remember { mutableStateOf<Visit?>(null) }
-    // AUTO_SPOT = el primero libre; NO_SPOT = sin parqueadero; otro valor = id del parqueadero elegido.
-    var spotChoice by rememberSaveable { mutableStateOf(AUTO_SPOT) }
-    var vehicleType by rememberSaveable { mutableStateOf("carro") }
-    var attempted by rememberSaveable { mutableStateOf(false) }
-    var handled by rememberSaveable { mutableStateOf(state.entryRegistrations) }
-
-    LaunchedEffect(initialPlate) { if (initialPlate.isNotBlank()) plate = cleanPlate(initialPlate) }
-    // Si la placa ya había entrado, se llena sola el tipo de vehículo (con una pausa para no consultar en cada letra).
-    LaunchedEffect(plate) {
-        if (plate.length >= 5) delay(400)
-        onPlateTyped(plate)
-    }
-    LaunchedEffect(state.knownPlate) {
-        state.knownPlate?.takeIf { it.plate == plate }?.let { vehicleType = it.vehicleType }
-    }
-    LaunchedEffect(initialSpotId) { if (initialSpotId > 0) spotChoice = initialSpotId }
-    // Las visitas autorizadas que se pueden elegir, con una pausa para no consultar en cada letra.
-    LaunchedEffect(visitSearch) {
-        if (visitSearch.isNotBlank()) delay(300)
-        onSearchVisits(visitSearch)
-    }
-    // Cuando una entrada se registra bien (aunque sea desde la ventana de conflicto), el formulario se limpia.
-    LaunchedEffect(state.entryRegistrations) {
-        if (state.entryRegistrations != handled) {
-            handled = state.entryRegistrations
-            plate = ""
-            visitSearch = ""
-            selectedVisit = null
-            spotChoice = AUTO_SPOT
-            vehicleType = "carro"
-            attempted = false
-        }
-    }
-    // Para un carro, los libres que no son «para motos»; para una moto, también los de motos con cupo.
-    val freeSpots = state.board?.spots.orEmpty().filter { !it.isOccupied && (vehicleType == "moto" || !it.forMotos) }
-    val suggestedCode = freeSpots.firstOrNull { it.id == state.board?.suggestedSpotId }?.code
-    // Si el parqueadero elegido se ocupó mientras tanto, se vuelve a la opción automática.
-    LaunchedEffect(freeSpots) {
-        if (spotChoice > 0 && freeSpots.none { it.id == spotChoice }) spotChoice = AUTO_SPOT
-    }
-
-    Column(
-        modifier = modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(10.dp)
-    ) {
-        DomuxCard(Modifier.fillMaxWidth()) {
-            Column(
-                modifier = Modifier.padding(16.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
-                Text("Registrar entrada de vehículo", style = MaterialTheme.typography.titleMedium)
-                OutlinedTextField(
-                    value = plate,
-                    onValueChange = { plate = cleanPlate(it) },
-                    label = { Text("Placa *") },
-                    isError = attempted && plate.isBlank(),
-                    supportingText = {
-                        if (attempted && plate.isBlank()) Text("La placa es obligatoria") else Text("Ejemplo: ABC123")
-                    },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                // El vehículo pertenece a una visita autorizada (RN-010).
-                val visit = selectedVisit
-                if (visit == null) {
-                    Text("Visita del conductor *", style = MaterialTheme.typography.labelLarge)
-                    OutlinedTextField(
-                        value = visitSearch,
-                        onValueChange = { visitSearch = it },
-                        label = { Text("Buscar por nombre, residente o apartamento") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    if (state.candidates.isEmpty()) {
-                        Text(
-                            if (state.candidatesLoading) {
-                                "Buscando visitas..."
-                            } else {
-                                "No hay visitas autorizadas con esos datos. Primero registra la visita y que el " +
-                                    "residente (o una llamada) la autorice."
-                            },
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    state.candidates.take(8).forEach { candidate ->
-                        TextButton(
-                            onClick = { selectedVisit = candidate },
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalAlignment = Alignment.Start
-                            ) {
-                                Text(candidate.visitorName)
-                                Text(
-                                    "${candidate.residentName.orEmpty()} · ${candidate.apartment.orEmpty()} · " +
-                                        if (candidate.enteredAt != null) "ya entró" else "aún no ha entrado",
-                                    style = MaterialTheme.typography.bodySmall
-                                )
-                            }
-                        }
-                    }
-                    if (state.candidates.size > 8) {
-                        Text(
-                            "Hay más visitas: escribe para filtrar.",
-                            style = MaterialTheme.typography.bodySmall
-                        )
-                    }
-                    if (attempted) {
-                        Text("Elige la visita a la que pertenece el vehículo.", style = MaterialTheme.typography.bodySmall)
-                    }
-                } else {
-                    Text("Visita del conductor", style = MaterialTheme.typography.labelLarge)
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(visit.visitorName)
-                            Text(
-                                "${visit.residentName.orEmpty()} · ${visit.apartment.orEmpty()}",
-                                style = MaterialTheme.typography.bodySmall
-                            )
-                        }
-                        TextButton(onClick = { selectedVisit = null }) { Text("Cambiar") }
-                    }
-                }
-
-                state.knownPlate?.takeIf { it.plate == plate }?.let { known ->
-                    Text(
-                        "Esta placa ya entró ${known.times} ${if (known.times == 1) "vez" else "veces"}" +
-                            (known.apartment?.let { " · visitó $it" } ?: ""),
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                Text("Tipo de vehículo", style = MaterialTheme.typography.labelLarge)
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    FilterChip(selected = vehicleType == "carro", onClick = { vehicleType = "carro" }, label = { Text("Carro") })
-                    FilterChip(selected = vehicleType == "moto", onClick = { vehicleType = "moto" }, label = { Text("Moto") })
-                }
-                // Parqueadero: por defecto el primero libre (HU-036); el guardia puede elegir otro o ninguno.
-                Text("Parqueadero", style = MaterialTheme.typography.labelLarge)
-                Row(
-                    modifier = Modifier.horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    FilterChip(
-                        selected = spotChoice == AUTO_SPOT,
-                        onClick = { spotChoice = AUTO_SPOT },
-                        label = { Text(if (suggestedCode != null) "Automático ($suggestedCode)" else "Automático") }
-                    )
-                    freeSpots.forEach { spot ->
-                        FilterChip(
-                            selected = spotChoice == spot.id,
-                            onClick = { spotChoice = spot.id },
-                            label = {
-                                Text(
-                                    if (spot.forMotos) "${spot.code} · motos ${spot.motosInside ?: 0}/${spot.motosCapacity ?: "?"}"
-                                    else spot.code
-                                )
-                            }
-                        )
-                    }
-                    FilterChip(
-                        selected = spotChoice == NO_SPOT,
-                        onClick = { spotChoice = NO_SPOT },
-                        label = { Text("Sin parqueadero") }
-                    )
-                }
-                if (freeSpots.isEmpty() && state.board != null) {
-                    Text(
-                        "No quedan parqueaderos libres: puedes registrar la entrada sin parqueadero.",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                Button(
-                    onClick = {
-                        attempted = true
-                        val chosen = selectedVisit
-                        if (plate.isBlank() || chosen == null) {
-                            onMessage("Escribe la placa y elige la visita a la que pertenece el vehículo.")
-                        } else {
-                            onRegister(
-                                RegisterVehicleEntryRequest(
-                                    plate = plate,
-                                    visitId = chosen.id,
-                                    spotId = spotChoice.takeIf { it > 0 },
-                                    withoutSpot = if (spotChoice == NO_SPOT) true else null,
-                                    vehicleType = vehicleType
-                                )
-                            )
-                        }
-                    },
-                    enabled = !state.busy,
-                    modifier = Modifier.fillMaxWidth()
-                ) { Text("Registrar entrada") }
-            }
-        }
-    }
-}
 
 // ---------------------------------------------------------------------------
 // Vehículos de residentes (HU-040)

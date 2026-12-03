@@ -573,6 +573,18 @@ interface ApiService {
         @Query("plate") plate: String
     ): Response<KnownVisitorPlateResponse>
 
+    @GET("api/vehicle-entries/lookup")
+    suspend fun lookupPlate(
+        @Header("Authorization") auth: String,
+        @Query("plate") plate: String
+    ): Response<PlateLookup>
+
+    @POST("api/vehicle-arrivals")
+    suspend fun registerVehicleArrival(
+        @Header("Authorization") auth: String,
+        @Body body: RegisterArrivalRequest
+    ): Response<RegisterArrivalResponse>
+
     @GET("api/vehicle-entries")
     suspend fun getVehicleEntries(
         @Header("Authorization") auth: String,
