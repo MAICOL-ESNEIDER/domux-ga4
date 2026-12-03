@@ -22,6 +22,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
@@ -659,6 +660,7 @@ fun QrEntrySection(
     onEnterVehicle: () -> Unit = {},
     onSkipVehicle: () -> Unit = {}
 ) {
+    // Solo se escribe un nombre cuando el QR no trae a nadie anotado (QR viejos); si no, se toca a la persona.
     var visitorName by rememberSaveable { mutableStateOf("") }
     var stay by remember { mutableStateOf<Int?>(null) }
     val inspection = state.qrInspection
@@ -673,25 +675,43 @@ fun QrEntrySection(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Text("Ingreso y salida por QR", style = MaterialTheme.typography.titleMedium)
-                Button(onClick = onScan, modifier = Modifier.fillMaxWidth()) { Text("Escanear QR") }
+                Button(onClick = onScan, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Escanear QR") }
                 if (inspection == null) {
                     Text(
-                        "Escanea el QR que le mostró el visitante para ver quién lo creó, los cupos " +
-                            "disponibles y los nombres de los invitados.",
+                        "Escanea el QR que le mostró el visitante para ver quién lo creó, quiénes vienen, " +
+                            "quién ya entró y los cupos que quedan.",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
                 inspection?.let { scanned ->
-                    Text("${scanned.residentName.orEmpty()} · ${scanned.apartment.orEmpty()}")
+                    val pass = scanned.qrPass
+                    val people = pass?.people.orEmpty()
+                    // Quién lo creó: el residente y su apartamento.
                     Text(
-                        "Registrados: ${scanned.qrPass?.registeredPeople ?: 0}/" +
-                            "${scanned.qrPass?.maxPeople ?: 0} · " +
-                            "Disponibles: ${scanned.qrPass?.remainingPeople ?: 0}"
+                        "${scanned.residentName.orEmpty()} · ${scanned.apartment.orEmpty()}",
+                        style = MaterialTheme.typography.titleSmall
                     )
-                    if (!scanned.canRegister) {
-                        Text("Este QR está vencido o revocado: solo se permite registrar la salida.")
+                    pass?.label?.takeIf { it.isNotBlank() }?.let { Text("QR: $it") }
+                    Text("Válido del ${pass?.validFrom.orEmpty()} al ${pass?.validUntil.orEmpty()}")
+                    // El estado del QR, bien visible: un QR revocado, vencido o que aún no empieza no deja entrar a nadie nuevo.
+                    when (pass?.status) {
+                        "revocado" -> DomuxStatusBadge("QR revocado por el residente", DomuxBadgeTone.ALERT)
+                        "vencido" -> DomuxStatusBadge("QR vencido", DomuxBadgeTone.ALERT)
+                        "por_empezar" -> DomuxStatusBadge("Este QR todavía no empieza a valer", DomuxBadgeTone.ALERT)
+                        else -> if (!scanned.canRegister) DomuxStatusBadge("Este QR no se puede usar", DomuxBadgeTone.ALERT)
+                            else DomuxStatusBadge("QR vigente", DomuxBadgeTone.SUCCESS)
                     }
-                    scanned.qrPass?.vehicle?.let { vehicle ->
+                    if (!scanned.canRegister) {
+                        Text(
+                            "No deja entrar a nadie nuevo. Solo puedes registrar la salida de quien sigue adentro.",
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                    Text(
+                        "Registrados: ${pass?.registeredPeople ?: 0}/${pass?.maxPeople ?: 0} · " +
+                            "Disponibles: ${pass?.remainingPeople ?: 0}"
+                    )
+                    pass?.vehicle?.let { vehicle ->
                         Text("Vienen en: ${vehicle.describe()}", style = MaterialTheme.typography.bodyMedium)
                         if (state.qrVehicleVisitId != null) {
                             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -700,84 +720,104 @@ fun QrEntrySection(
                             }
                         }
                     }
-                    // Los nombres que el residente anotó al crear el QR, para tocarlos en vez de escribirlos (HU-033).
-                    val pendingNames = scanned.pendingVisitorNames.orEmpty()
-                    if (pendingNames.isNotEmpty()) {
-                        Text("Invitados esperados (toca uno para llenar el nombre):")
-                        Row(
-                            modifier = Modifier.horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            pendingNames.forEach { name ->
-                                FilterChip(
-                                    selected = visitorName.trim().equals(name, ignoreCase = true),
-                                    onClick = { visitorName = name },
-                                    enabled = scanned.canRegister,
-                                    label = { Text(name) }
-                                )
+                    if (scanned.canRegister) StayChips(stay, { stay = it })
+                    if (people.isNotEmpty()) {
+                        Text("Personas del QR", style = MaterialTheme.typography.titleSmall)
+                        people.forEach { person ->
+                            val visit = scanned.registeredVisits.orEmpty().firstOrNull { it.id == person.visitId }
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(person.name, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.weight(1f))
+                                    when (person.status) {
+                                        "dentro" -> DomuxStatusBadge("Dentro", DomuxBadgeTone.PROGRESS)
+                                        "salio" -> DomuxStatusBadge("Ya salió", DomuxBadgeTone.SUCCESS)
+                                        else -> DomuxStatusBadge("Esperando", DomuxBadgeTone.PROGRESS)
+                                    }
+                                }
+                                person.document?.takeIf { it.isNotBlank() }?.let { document ->
+                                    Text(
+                                        "Documento: $document",
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        color = DomuxColor.TextSoft
+                                    )
+                                }
+                                when (person.status) {
+                                    "pendiente" -> if (scanned.canRegister) {
+                                        Button(
+                                            onClick = { onEnterNew(person.name, stay) {} },
+                                            enabled = !state.busy,
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                        ) { Text("Entra ${person.name.substringBefore(' ')} · verifica el documento") }
+                                    }
+                                    "dentro" -> if (visit != null) {
+                                        OutlinedButton(
+                                            onClick = { onExit(visit) },
+                                            enabled = !state.busy,
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                        ) { Text("Registrar salida de ${person.name.substringBefore(' ')}") }
+                                    }
+                                    else -> if (visit != null && scanned.canRegister) {
+                                        OutlinedButton(
+                                            onClick = { onReenter(visit) },
+                                            enabled = !state.busy,
+                                            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                                        ) { Text("Vuelve a entrar: ${person.name.substringBefore(' ')}") }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        // QR sin personas anotadas: la única vez que hay que escribir el nombre.
+                        if (scanned.canRegister) {
+                            OutlinedTextField(
+                                value = visitorName,
+                                onValueChange = { visitorName = it },
+                                label = { Text("Nombre de quien ingresa") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                            Button(
+                                onClick = {
+                                    if (visitorName.isBlank()) {
+                                        onMessage("Escribe el nombre del visitante.")
+                                    } else {
+                                        onEnterNew(visitorName, stay) {
+                                            visitorName = ""
+                                            stay = null
+                                        }
+                                    }
+                                },
+                                enabled = !state.busy,
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
+                            ) { Text("Registrar ingreso") }
+                        }
+                        scanned.inside.orEmpty().forEach { visit ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text("${visit.visitorName} está dentro", modifier = Modifier.weight(1f))
+                                TextButton(onClick = { onExit(visit) }, enabled = !state.busy) { Text("Salida") }
                             }
                         }
                     }
-                    // El documento que anotó el residente: el guardia lo compara con el que muestra la persona.
-                    scanned.pendingVisitors.orEmpty()
-                        .firstOrNull { it.name.equals(visitorName.trim(), ignoreCase = true) }
-                        ?.document?.let { document ->
-                            Text(
-                                "Pide el documento y verifica que sea el $document.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = DomuxColor.Primary
-                            )
-                        }
-                    OutlinedTextField(
-                        value = visitorName,
-                        onValueChange = { visitorName = it },
-                        label = { Text("Nombre del visitante que ingresa") },
-                        enabled = scanned.canRegister,
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    StayChips(stay, { stay = it })
-                    Button(
-                        onClick = {
-                            if (visitorName.isBlank()) {
-                                onMessage("Escribe el nombre del visitante.")
-                            } else {
-                                onEnterNew(visitorName, stay) {
-                                    visitorName = ""
-                                    stay = null
-                                }
-                            }
-                        },
-                        enabled = scanned.canRegister && !state.busy,
-                        modifier = Modifier.fillMaxWidth()
-                    ) { Text("Registrar ingreso") }
-                    if (scanned.linkableVisits.orEmpty().isNotEmpty()) {
-                        Text("O vincular un visitante ya registrado:")
+                    if (scanned.canRegister && scanned.linkableVisits.orEmpty().isNotEmpty()) {
+                        Text("O vincular un visitante que ya estaba registrado:", style = MaterialTheme.typography.titleSmall)
                         scanned.linkableVisits.orEmpty().forEach { visit ->
                             TextButton(
-                                enabled = scanned.canRegister && !state.busy,
+                                enabled = !state.busy,
                                 onClick = { onLinkVisit(visit) }
                             ) { Text("${visit.visitorName} · vincular e ingresar") }
                         }
                     }
-                    scanned.inside.orEmpty().forEach { visit ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text("${visit.visitorName} está dentro", modifier = Modifier.weight(1f))
-                            TextButton(onClick = { onExit(visit) }, enabled = !state.busy) { Text("Salida") }
-                        }
-                    }
-                    scanned.registeredVisits.orEmpty()
-                        .filter { visit -> visit.exitedAt != null }
-                        .forEach { visit ->
-                            TextButton(
-                                enabled = scanned.canRegister && !state.busy,
-                                onClick = { onReenter(visit) }
-                            ) { Text("Reingreso: ${visit.visitorName}") }
-                        }
                 }
             }
         }
@@ -795,9 +835,17 @@ fun ResidentQrSection(
     onMessage: (String) -> Unit,
     onCreate: (request: CreateVisitQrPassRequest, onSuccess: () -> Unit) -> Unit,
     onSelect: (VisitQrPass?) -> Unit,
-    onRevoke: (VisitQrPass) -> Unit
+    onRevoke: (VisitQrPass) -> Unit,
+    onRename: (VisitQrPass, String) -> Unit = { _, _ -> },
+    onReactivate: (VisitQrPass) -> Unit = {},
+    onArchive: (VisitQrPass, Boolean) -> Unit = { _, _ -> },
+    onShowArchived: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
+    var qrLabel by rememberSaveable { mutableStateOf("") }
+    var renaming by remember { mutableStateOf<VisitQrPass?>(null) }
+    var renameText by remember { mutableStateOf("") }
+    var reactivating by remember { mutableStateOf<VisitQrPass?>(null) }
     var startDate by rememberSaveable { mutableStateOf(dayText(0)) }
     var endDate by rememberSaveable { mutableStateOf(dayText(0)) }
     // Una fila por persona: nombre y apellido, y su documento (los dos obligatorios). Máximo 5.
@@ -824,6 +872,14 @@ fun ResidentQrSection(
             ) {
                 Text("Código QR para visitas", style = MaterialTheme.typography.titleMedium)
                 Text("Hasta $QR_MAX_PEOPLE personas por QR y 30 días de vigencia. La portería verifica el nombre y el documento de cada una.")
+                OutlinedTextField(
+                    value = qrLabel,
+                    onValueChange = { qrLabel = it.take(60) },
+                    label = { Text("Nombre del QR (opcional)") },
+                    supportingText = { Text("Para reconocerlo después, por ejemplo «Fiesta de Ana».") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 DatePickerField("Válido desde", startDate, { startDate = it }, allowPastDates = false)
                 DatePickerField("Válido hasta", endDate, { endDate = it }, allowPastDates = false)
                 people.forEachIndexed { index, row ->
@@ -886,6 +942,7 @@ fun ResidentQrSection(
                             onMessage("Revisa los datos de las personas: $problem")
                         } else {
                             val request = CreateVisitQrPassRequest(
+                                label = qrLabel.trim().ifEmpty { null },
                                 validFrom = startDate,
                                 validUntil = endDate,
                                 maxPeople = people.size,
@@ -895,6 +952,7 @@ fun ResidentQrSection(
                                 } else null
                             )
                             onCreate(request) {
+                                qrLabel = ""
                                 people.clear()
                                 people.add(QrVisitorRow())
                                 withVehicle = false; plate = ""; brand = ""; color = ""
@@ -908,7 +966,7 @@ fun ResidentQrSection(
             }
         }
 
-        if (state.qrPasses.isNotEmpty()) {
+        if (state.qrPasses.isNotEmpty() || state.showQrArchived || state.qrArchived.isNotEmpty()) {
             DomuxCard(Modifier.fillMaxWidth()) {
                 Column(
                     modifier = Modifier.padding(16.dp),
@@ -916,29 +974,45 @@ fun ResidentQrSection(
                 ) {
                     Text("Mis códigos QR", style = MaterialTheme.typography.titleMedium)
                     state.qrPasses.forEach { pass ->
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            TextButton(
-                                onClick = {
+                        QrPassRow(
+                            pass = pass,
+                            busy = state.busy,
+                            onOpen = {
+                                shareError = null
+                                onSelect(pass)
+                            },
+                            onRevoke = { onRevoke(pass) },
+                            onReactivate = { reactivating = pass },
+                            onArchive = { onArchive(pass, true) },
+                            onRename = {
+                                renameText = pass.label.orEmpty()
+                                renaming = pass
+                            }
+                        )
+                    }
+                    TextButton(onClick = { onShowArchived(!state.showQrArchived) }) {
+                        Text(if (state.showQrArchived) "Ocultar archivados" else "Ver archivados")
+                    }
+                    if (state.showQrArchived) {
+                        if (state.qrArchived.isEmpty()) {
+                            Text("No tienes QR archivados.", style = MaterialTheme.typography.bodyMedium)
+                        }
+                        state.qrArchived.forEach { pass ->
+                            QrPassRow(
+                                pass = pass,
+                                busy = state.busy,
+                                onOpen = {
                                     shareError = null
                                     onSelect(pass)
                                 },
-                                modifier = Modifier.weight(1f)
-                            ) {
-                                Text(
-                                    "${pass.validFrom} a ${pass.validUntil} · " +
-                                        "${pass.registeredPeople}/${pass.maxPeople}" +
-                                        if (pass.revoked) " · revocado" else ""
-                                )
-                            }
-                            if (!pass.revoked) {
-                                TextButton(onClick = { onRevoke(pass) }, enabled = !state.busy) {
-                                    Text("Revocar")
+                                onRevoke = {},
+                                onReactivate = { reactivating = pass },
+                                onArchive = { onArchive(pass, false) },
+                                onRename = {
+                                    renameText = pass.label.orEmpty()
+                                    renaming = pass
                                 }
-                            }
+                            )
                         }
                     }
                 }
@@ -952,20 +1026,35 @@ fun ResidentQrSection(
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
+                    active.label?.takeIf { it.isNotBlank() }?.let { Text(it, style = MaterialTheme.typography.titleMedium) }
+                    val usable = active.status == "vigente" || active.status == "por_empezar" || (active.status == null && !active.revoked)
                     Text(
-                        if (active.revoked) "Código revocado" else "Código activo · ${active.remainingPeople} cupos disponibles",
+                        if (usable) "Código ${qrStatusText(active.status).lowercase()} · ${active.remainingPeople} cupos disponibles"
+                        else "Código ${qrStatusText(active.status, active.revoked).lowercase()}",
                         style = MaterialTheme.typography.titleSmall
                     )
                     Text("Válido del ${active.validFrom} al ${active.validUntil}")
                     active.vehicle?.let { Text("Vehículo: ${it.describe()}") }
-                    active.visitorNames.orEmpty().takeIf { it.isNotEmpty() }?.let { names ->
-                        Text("Invitados: ${names.joinToString(", ")}", style = MaterialTheme.typography.bodySmall)
+                    // Las personas de este QR y si ya entraron o salieron.
+                    val activePeople = active.people.orEmpty()
+                    if (activePeople.isNotEmpty()) {
+                        Text("Personas de este QR", style = MaterialTheme.typography.titleSmall)
+                        activePeople.forEach { person ->
+                            Text(
+                                person.name + " · " + when (person.status) {
+                                    "dentro" -> "está dentro"
+                                    "salio" -> "ya salió"
+                                    else -> "todavía no llega"
+                                },
+                                style = MaterialTheme.typography.bodyMedium
+                            )
+                        }
                     }
-                    QrImage(activeBitmap, "Código QR de visitas")
+                    if (usable) QrImage(activeBitmap, "Código QR de visitas")
                     shareError?.let {
                         Text("⚠ $it", color = DomuxColor.Bad, style = MaterialTheme.typography.bodySmall)
                     }
-                    if (!active.revoked) {
+                    if (usable) {
                         Button(
                             onClick = {
                                 shareError = if (activeBitmap == null) {
@@ -984,9 +1073,85 @@ fun ResidentQrSection(
                 }
             }
         }
+        renaming?.let { target ->
+            AlertDialog(
+                onDismissRequest = { renaming = null },
+                title = { Text("Nombre del QR") },
+                text = {
+                    OutlinedTextField(
+                        value = renameText,
+                        onValueChange = { renameText = it.take(60) },
+                        label = { Text("Nombre (déjalo vacío para quitarlo)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        onRename(target, renameText)
+                        renaming = null
+                    }) { Text("Guardar") }
+                },
+                dismissButton = { TextButton(onClick = { renaming = null }) { Text("Cancelar") } }
+            )
+        }
+        reactivating?.let { target ->
+            AlertDialog(
+                onDismissRequest = { reactivating = null },
+                title = { Text("Reactivar este QR") },
+                text = {
+                    Text(
+                        if (target.status == "vencido") {
+                            "El QR vuelve a servir desde hoy y dura lo mismo que antes. Conserva a las personas que ya tenía."
+                        } else {
+                            "El QR vuelve a servir con las mismas fechas y las mismas personas."
+                        }
+                    )
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        onReactivate(target)
+                        reactivating = null
+                    }) { Text("Reactivar") }
+                },
+                dismissButton = { TextButton(onClick = { reactivating = null }) { Text("Cancelar") } }
+            )
+        }
     }
 }
 
+/** Una fila de la lista de QR del residente con lo que se puede hacer según su estado. */
+@Composable
+private fun QrPassRow(
+    pass: VisitQrPass,
+    busy: Boolean,
+    onOpen: () -> Unit,
+    onRevoke: () -> Unit,
+    onReactivate: () -> Unit,
+    onArchive: () -> Unit,
+    onRename: () -> Unit
+) {
+    val usable = pass.status == "vigente" || pass.status == "por_empezar" || (pass.status == null && !pass.revoked)
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        TextButton(onClick = onOpen, modifier = Modifier.fillMaxWidth()) {
+            Text(
+                (pass.label?.takeIf { it.isNotBlank() }?.let { "$it · " }.orEmpty()) +
+                    "${pass.validFrom} a ${pass.validUntil} · ${pass.registeredPeople}/${pass.maxPeople} · " +
+                    qrStatusText(pass.status, pass.revoked).lowercase(),
+                modifier = Modifier.fillMaxWidth()
+            )
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(onClick = onRename, enabled = !busy) { Text("Nombre") }
+            if (usable) {
+                TextButton(onClick = onRevoke, enabled = !busy) { Text("Revocar") }
+            } else {
+                TextButton(onClick = onReactivate, enabled = !busy) { Text("Reactivar") }
+                TextButton(onClick = onArchive, enabled = !busy) { Text(if (pass.archived) "Sacar del archivo" else "Archivar") }
+            }
+        }
+    }
+}
 
 /** Una persona del QR mientras el residente la escribe. */
 data class QrVisitorRow(val name: String = "", val document: String = "")

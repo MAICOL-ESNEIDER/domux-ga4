@@ -6,7 +6,7 @@ from flask import Blueprint, g, jsonify, request
 from sqlalchemy.orm import contains_eager, selectinload
 
 from auth import role_required, token_required
-from errors import error_response
+from errors import ApiError, error_response
 from extensions import db
 from models import (
     Notification,
@@ -932,6 +932,7 @@ def create_visit_qr_pass():
         valid_from=valid_from.isoformat(),
         valid_until=valid_until.isoformat(),
         max_people=max_people,
+        label=_qr_label(data.get("label")),
     )
     qr_pass.visitors = visitors
     vehicle = visit_service.clean_qr_vehicle(data.get("vehicle"))
@@ -951,7 +952,9 @@ def create_visit_qr_pass():
 def get_visit_qr_passes():
     if g.current_user.role != "RESIDENT":
         return error_response(403, "Solo un residente puede consultar sus códigos QR.")
-    passes = VisitQrPass.query.filter_by(resident_id=g.current_user.id).order_by(
+    # Por defecto salen los QR a la vista; con ?archived=true, los que el residente guardó aparte.
+    archived = request.args.get("archived", "false").lower() == "true"
+    passes = VisitQrPass.query.filter_by(resident_id=g.current_user.id, archived=archived).order_by(
         VisitQrPass.created_at.desc()
     ).all()
     results = []
@@ -977,6 +980,112 @@ def revoke_visit_qr_pass(pass_id):
     qr_pass.revoked_at = utc_now()
     db.session.commit()
     return jsonify({"message": "Código QR revocado."})
+
+
+def _qr_label(value):
+    """El nombre que el residente le pone a su QR: texto corto o vacío (sin nombre)."""
+    if value is None:
+        return None
+    if not isinstance(value, str):
+        raise ApiError("El nombre del QR debe ser texto.")
+    label = " ".join(value.split())
+    if len(label) > 60:
+        raise ApiError("El nombre del QR puede tener hasta 60 caracteres.")
+    return label or None
+
+
+def _own_qr_pass(pass_id):
+    """El QR del residente que consulta; si no existe o es de otro, el error listo para devolver."""
+    qr_pass = db.session.get(VisitQrPass, pass_id)
+    if qr_pass is None:
+        return None, error_response(404, "Código QR no encontrado.")
+    if qr_pass.resident_id != g.current_user.id:
+        return None, error_response(403, "Solo puedes cambiar tus propios códigos QR.")
+    return qr_pass, None
+
+
+@bp.put("/visits/qr-passes/<int:pass_id>/label")
+@token_required
+@role_required("RESIDENT")
+def rename_visit_qr_pass(pass_id):
+    """Le pone (o le quita) el nombre a un QR propio para reconocerlo en la lista."""
+    data, failure = json_body()
+    if failure:
+        return failure
+    qr_pass, failure = _own_qr_pass(pass_id)
+    if failure:
+        return failure
+    qr_pass.label = _qr_label(data.get("label"))
+    db.session.commit()
+    result = qr_pass.to_dict(include_token=True)
+    result["qrData"] = f"DOMUX:{qr_pass.token}"
+    return jsonify({"message": "Nombre guardado.", "qrPass": result})
+
+
+@bp.put("/visits/qr-passes/<int:pass_id>/archive")
+@token_required
+@role_required("RESIDENT")
+def archive_visit_qr_pass(pass_id):
+    """Guarda aparte un QR que ya no sirve (vencido o revocado), o lo vuelve a poner en la lista."""
+    data, failure = json_body()
+    if failure:
+        return failure
+    archived = data.get("archived", True)
+    if not isinstance(archived, bool):
+        return error_response(400, "archived debe ser verdadero o falso.")
+    qr_pass, failure = _own_qr_pass(pass_id)
+    if failure:
+        return failure
+    if archived and qr_pass.status() in ("vigente", "por_empezar"):
+        return error_response(400, "Solo puedes archivar un QR vencido o revocado. Revócalo primero si ya no lo quieres.")
+    qr_pass.archived = archived
+    db.session.commit()
+    return jsonify({"message": "QR archivado." if archived else "QR sacado del archivo.", "qrPass": qr_pass.to_dict()})
+
+
+@bp.put("/visits/qr-passes/<int:pass_id>/reactivate")
+@token_required
+@role_required("RESIDENT")
+def reactivate_visit_qr_pass(pass_id):
+    """Vuelve a dejar vigente un QR revocado o vencido, sin crear otro.
+
+    Un QR revocado vuelve a servir. Uno vencido necesita fechas nuevas (``validFrom`` y ``validUntil``);
+    si no se mandan, empieza hoy con la misma duración que tenía. Las personas ya anotadas se conservan.
+    """
+    data, failure = json_body()
+    if failure:
+        return failure
+    qr_pass, failure = _own_qr_pass(pass_id)
+    if failure:
+        return failure
+    state = qr_pass.status()
+    if state in ("vigente", "por_empezar"):
+        return error_response(400, "Este QR ya está vigente.")
+    today = colombia_today()
+    rules = current_rules()
+    if state == "vencido":
+        try:
+            if data.get("validUntil"):
+                valid_until = date.fromisoformat(data["validUntil"])
+                valid_from = date.fromisoformat(data["validFrom"]) if data.get("validFrom") else today
+            else:
+                length = (date.fromisoformat(qr_pass.valid_until) - date.fromisoformat(qr_pass.valid_from)).days
+                valid_from = today
+                valid_until = today + timedelta(days=length)
+        except (TypeError, ValueError):
+            return error_response(400, "Indica fechas válidas para el QR.")
+        if valid_from < today or valid_until < valid_from:
+            return error_response(400, "El período del QR debe ser actual o futuro.")
+        if (valid_until - valid_from).days >= rules.qr_max_valid_days:
+            return error_response(400, f"El QR puede tener una duración máxima de {rules.qr_max_valid_days} días.")
+        qr_pass.valid_from, qr_pass.valid_until = valid_from.isoformat(), valid_until.isoformat()
+    qr_pass.revoked = False
+    qr_pass.revoked_at = None
+    qr_pass.archived = False
+    db.session.commit()
+    result = qr_pass.to_dict(include_token=True)
+    result["qrData"] = f"DOMUX:{qr_pass.token}"
+    return jsonify({"message": "QR reactivado.", "qrPass": result})
 
 
 def _qr_pass_for_guard(token):
@@ -1104,6 +1213,13 @@ def enter_visit_qr(token):
         method="qr",
         actor_id=g.current_user.id,
     ))
+    notify_user(
+        qr_pass.resident_id,
+        "Entró una visita con tu QR",
+        f"{visit.visitor_name} ingresó a la unidad con tu QR"
+        + (f" «{qr_pass.label}»." if qr_pass.label else "."),
+        "visit",
+    )
     db.session.commit()
     return jsonify({"message": "Entrada por QR registrada.", "visit": visit.to_dict()}), 201
 
@@ -1137,6 +1253,13 @@ def exit_visit_qr(token):
         actor_id=g.current_user.id,
         returning_today=returning,
     ))
+    notify_user(
+        qr_pass.resident_id,
+        "Salió una visita de tu QR",
+        f"{visit.visitor_name} salió de la unidad"
+        + (" y vuelve hoy." if returning else " y no vuelve con este QR."),
+        "visit",
+    )
     db.session.commit()
     return jsonify({"message": "Salida por QR registrada.", "visit": visit.to_dict()})
 

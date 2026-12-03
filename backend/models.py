@@ -1686,6 +1686,22 @@ def _visit_keeps_its_apartment(mapper, connection, visit):
         ).scalar()
 
 
+def _qr_person(name, document, visit):
+    """Una persona de un QR con su estado: pendiente, dentro o salió."""
+    if visit is None or visit.entered_at is None:
+        status = "pendiente"
+    elif visit.exited_at is None:
+        status = "dentro"
+    else:
+        status = "salio"
+    return {
+        "name": name,
+        "document": document or None,
+        "status": status,
+        "visitId": visit.id if visit is not None else None,
+    }
+
+
 class VisitQrPass(db.Model):
     """QR que el residente crea para que sus visitas entren sin llamadas (HU-027, RN-011).
 
@@ -1709,6 +1725,10 @@ class VisitQrPass(db.Model):
     vehicle_color = db.Column(db.String(30), nullable=True)
     revoked = db.Column(db.Boolean, default=False, nullable=False)
     revoked_at = db.Column(db.DateTime, nullable=True)
+    #: Nombre que el residente le pone al QR para reconocerlo («Fiesta de Ana»); opcional.
+    label = db.Column(db.String(60), nullable=True)
+    #: El residente lo guardó aparte para que no estorbe en su lista (solo se puede con QR que ya no sirven).
+    archived = db.Column(db.Boolean, default=False, nullable=False, server_default=db.false())
     created_at = db.Column(db.DateTime, default=utc_now, nullable=False)
 
     resident = db.relationship("User")
@@ -1749,11 +1769,43 @@ class VisitQrPass(db.Model):
                 return item["document"]
         return None
 
+    def status(self, today=None):
+        """Cómo está el QR hoy: «revocado», «vencido», «por_empezar» o «vigente»."""
+        today = today or colombia_today().isoformat()
+        if self.revoked:
+            return "revocado"
+        if today > self.valid_until:
+            return "vencido"
+        if today < self.valid_from:
+            return "por_empezar"
+        return "vigente"
+
+    def people(self):
+        """Las personas del QR: las que el residente anotó y las que se vincularon, cada una con su estado.
+
+        Estado: «pendiente» (todavía no entra), «dentro» o «salio». ``visitId`` es la visita ya registrada.
+        """
+        by_name = {visit.visitor_name.casefold(): visit for visit in self.visits}
+        used, rows = set(), []
+        for item in self.visitors:
+            visit = by_name.get(item["name"].casefold())
+            if visit is not None:
+                used.add(visit.id)
+            rows.append(_qr_person(item["name"], item["document"], visit))
+        for visit in self.visits:
+            if visit.id not in used:
+                rows.append(_qr_person(visit.visitor_name, visit.visitor_document, visit))
+        return rows
+
     def to_dict(self, include_token=False):
         registered_people = len(self.visits)
         result = {
             "id": self.id,
             "residentId": self.resident_id,
+            "label": self.label,
+            "archived": bool(self.archived),
+            "status": self.status(),
+            "people": self.people(),
             "validFrom": self.valid_from,
             "validUntil": self.valid_until,
             "maxPeople": self.max_people,

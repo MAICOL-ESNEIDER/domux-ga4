@@ -758,7 +758,14 @@ class ContractContentTests(unittest.TestCase):
         self.call(self.guard, "POST", f"/api/visits/qr/{qr['token']}/exit", json={
             "visitId": arrived["id"], "returningToday": True,
         })
+        self.call(resident, "PUT", f"/api/visits/qr-passes/{qr['id']}/label", json={"label": "Fiesta de Pedro"})
         self.call(resident, "PUT", f"/api/visits/qr-passes/{qr['id']}/revoke")
+        # Un QR revocado se puede reactivar, o archivar y sacar del archivo.
+        self.call(resident, "PUT", f"/api/visits/qr-passes/{qr['id']}/reactivate", json={})
+        self.call(resident, "PUT", f"/api/visits/qr-passes/{qr['id']}/revoke")
+        self.call(resident, "PUT", f"/api/visits/qr-passes/{qr['id']}/archive", json={})
+        self.call(resident, "GET", "/api/visits/qr-passes", query={"archived": "true"})
+        self.call(resident, "PUT", f"/api/visits/qr-passes/{qr['id']}/archive", json={"archived": False})
 
         # Un técnico que la administración espera para las zonas comunes.
         technician = self.data(self.admin, "POST", "/api/visits/expected", expect=201, json={

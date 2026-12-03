@@ -470,8 +470,30 @@ interface ApiService {
 
     @GET("api/visits/qr-passes")
     suspend fun getVisitQrPasses(
-        @Header("Authorization") auth: String
+        @Header("Authorization") auth: String,
+        @Query("archived") archived: Boolean? = null
     ): Response<VisitQrPassListResponse>
+
+    @PUT("api/visits/qr-passes/{id}/label")
+    suspend fun renameVisitQrPass(
+        @Header("Authorization") auth: String,
+        @Path("id") id: Int,
+        @Body body: QrLabelRequest
+    ): Response<VisitQrPassResponse>
+
+    @PUT("api/visits/qr-passes/{id}/archive")
+    suspend fun archiveVisitQrPass(
+        @Header("Authorization") auth: String,
+        @Path("id") id: Int,
+        @Body body: QrArchiveRequest
+    ): Response<VisitQrPassResponse>
+
+    @PUT("api/visits/qr-passes/{id}/reactivate")
+    suspend fun reactivateVisitQrPass(
+        @Header("Authorization") auth: String,
+        @Path("id") id: Int,
+        @Body body: QrReactivateRequest
+    ): Response<VisitQrPassResponse>
 
     @POST("api/visits/qr-passes")
     suspend fun createVisitQrPass(
