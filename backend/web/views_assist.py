@@ -12,7 +12,7 @@ from web import bp
 from web.api import Api
 from web.forms import compact, number, text
 from web.security import login_required
-from web.support import fetch_all, flash_result
+from web.support import fetch_all
 
 #: Cuántas personas se pueden escribir en un QR desde esta página (el servidor aplica el límite de la unidad).
 QR_ROWS = 5

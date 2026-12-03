@@ -47,6 +47,7 @@ import com.dracknoval.domux.data.RegisterVisitRequest
 import com.dracknoval.domux.data.ResidentSummary
 import com.dracknoval.domux.data.Visit
 import com.dracknoval.domux.data.VisitQrPass
+import com.dracknoval.domux.data.qrStatusText
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Calendar
