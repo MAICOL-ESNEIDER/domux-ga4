@@ -140,7 +140,8 @@ fun RegistryScreen(
     // Las pestañas que se ven (su número en allTabs): el guardia solo ve las de la sección abierta.
     val visibleTabs = when {
         Session.isGuard && guardOnPackages -> listOf(0, 1)
-        Session.isGuard -> listOf(2, 3, 4, 5)
+        // «Por QR» ya no es una pestaña fija: solo aparece mientras se atiende un código escaneado.
+        Session.isGuard -> if (selectedTab == 4) listOf(2, 3, 4, 5) else listOf(2, 3, 5)
         Session.isAdmin -> listOf(0, 1, 2, 5)
         Session.isResident && residentOnPackages -> listOf(0)
         Session.isResident -> listOf(1, 2)
@@ -256,7 +257,8 @@ fun RegistryScreen(
                     onClearFilters = { visitsVm.clearFilters() },
                     onRefresh = { visitsVm.refresh() },
                     onLoadMore = { visitsVm.loadMore() },
-                    onDecision = { _, _ -> },
+                    // La administración decide sobre las visitas que vienen a ella o a la unidad.
+                    onDecision = { visit, decision -> if (Session.isAdmin) visitsVm.decide(visit, decision) },
                     onAuthorizeByCall = { visitsVm.authorizeByCall(it) },
                     onRejectByCall = { visitsVm.rejectByCall(it) },
                     onEntry = { pendingEntry = it },

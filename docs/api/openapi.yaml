@@ -7374,7 +7374,7 @@ paths:
       description: |-
         **Quién puede usarla:** Solo portería.
 
-        Queda pendiente y se le avisa al residente para que lo autorice. El documento es obligatorio, o se marca `documentRefused` si no lo quiso dar. Para guardar el documento o una foto hace falta `mediaConsent`.
+        Queda pendiente y se le avisa al residente para que lo autorice. Con `destination` en `administracion` o `unidad` la visita va a la cuenta de administración y se le avisa a los administradores (no hace falta `residentId`). El documento es obligatorio, o se marca `documentRefused` si no lo quiso dar. Para guardar el documento o una foto hace falta `mediaConsent`.
       operationId: securityRegisterVisit
       x-endpoint: security.register_visit
       x-roles:
@@ -7389,15 +7389,21 @@ paths:
               type: object
               required:
               - visitorName
-              - residentId
               - type
               properties:
                 visitorName:
                   type: string
                   description: Nombre del visitante
+                destination:
+                  type: string
+                  description: A quién viene. Si no se envía, es un residente
+                  enum:
+                  - residente
+                  - administracion
+                  - unidad
                 residentId:
                   type: integer
-                  description: Residente que visita
+                  description: Residente que visita (obligatorio cuando el destino es un residente)
                   minimum: 1
                 type:
                   type: string
@@ -8117,13 +8123,14 @@ paths:
       - Visitas
       summary: Autorizar o rechazar a un visitante
       description: |-
-        **Quién puede usarla:** Solo residentes.
+        **Quién puede usarla:** Residentes y administración.
 
-        Solo sobre visitas dirigidas a la propia cuenta y que todavía estén pendientes.
+        El residente decide sobre las visitas dirigidas a su cuenta; la administración, sobre las que vienen a ella o a la unidad. Solo si todavía están pendientes.
       operationId: securityDecideVisit
       x-endpoint: security.decide_visit
       x-roles:
       - RESIDENT
+      - ADMIN
       security:
       - bearerAuth: []
       parameters:
@@ -10829,6 +10836,13 @@ components:
         forUnit:
           type: boolean
           description: Es de la unidad (la espera la administración), no de un residente
+        destination:
+          type: string
+          description: A quién viene la visita
+          enum:
+          - residente
+          - administracion
+          - unidad
         expectedDate:
           type: string
           description: Día en que llega (AAAA-MM-DD), si la espera la administración
@@ -10861,6 +10875,7 @@ components:
       - hasDocument
       - documentRefused
       - createdAt
+      - destination
       - registeredByName
       properties:
         id:
@@ -10872,6 +10887,13 @@ components:
         apartment:
           type: string
           nullable: true
+        destination:
+          type: string
+          description: A quién viene la visita
+          enum:
+          - residente
+          - administracion
+          - unidad
         visitorName:
           type: string
         type:
