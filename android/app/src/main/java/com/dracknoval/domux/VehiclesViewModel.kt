@@ -92,9 +92,19 @@ class VehiclesViewModel : DomuxViewModel() {
         viewModelScope.launch { loadBoard() }
     }
 
-    private suspend fun loadBoard() {
-        _state.update { it.copy(boardLoading = true) }
-        val response = attempt("No se pudieron cargar los parqueaderos") { api.getVisitorSpots(auth()) }
+    /** Pone el tablero y el historial al día sin barra de carga ni avisos de error (actualización automática). */
+    fun refreshQuietly() {
+        viewModelScope.launch {
+            loadBoard(quiet = true)
+            if (_state.value.entriesPage.page <= 1) loadEntries(1, quiet = true)
+        }
+    }
+
+    private suspend fun loadBoard(quiet: Boolean = false) {
+        if (!quiet) _state.update { it.copy(boardLoading = true) }
+        val response = attempt("No se pudieron cargar los parqueaderos", onError = { if (!quiet) showError(it) }) {
+            api.getVisitorSpots(auth())
+        }
         _state.update { it.copy(boardLoading = false, board = response?.body() ?: it.board) }
     }
 
@@ -198,11 +208,11 @@ class VehiclesViewModel : DomuxViewModel() {
         viewModelScope.launch { loadEntries(1) }
     }
 
-    private suspend fun loadEntries(page: Int, append: Boolean = false) {
+    private suspend fun loadEntries(page: Int, append: Boolean = false, quiet: Boolean = false) {
         val ticket = ++entriesTicket
-        _state.update { it.copy(entriesLoading = !append, entriesLoadingMore = append) }
+        if (!quiet) _state.update { it.copy(entriesLoading = !append, entriesLoadingMore = append) }
         val current = _state.value
-        val response = attempt("No se pudo cargar el historial de vehículos") {
+        val response = attempt("No se pudo cargar el historial de vehículos", onError = { if (!quiet) showError(it) }) {
             api.getVehicleEntries(
                 auth(),
                 inside = if (current.entriesInsideOnly) "true" else null,

@@ -68,10 +68,15 @@ class DocumentsViewModel : DomuxViewModel() {
         _state.update { it.copy(message = "") }
     }
 
-    fun refresh() {
+    /** Pone la lista al día sin barra de carga ni avisos de error (la usa la actualización automática). */
+    fun refreshQuietly() = refresh(quiet = true)
+
+    fun refresh(quiet: Boolean = false) {
         viewModelScope.launch {
-            _state.update { it.copy(loading = true) }
-            val body = attempt("No se pudieron cargar los documentos") { api.getDocuments(auth()) }?.body()
+            if (!quiet) _state.update { it.copy(loading = true) }
+            val body = attempt("No se pudieron cargar los documentos", onError = { if (!quiet) showError(it) }) {
+                api.getDocuments(auth())
+            }?.body()
             _state.update { old ->
                 if (body == null) {
                     old.copy(loading = false)

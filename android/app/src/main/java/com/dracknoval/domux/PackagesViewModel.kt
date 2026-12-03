@@ -71,11 +71,16 @@ class PackagesViewModel : DomuxViewModel() {
         viewModelScope.launch { loadPackages() }
     }
 
-    private suspend fun loadPackages() {
+    /** Pone la lista al día sin barra de carga ni avisos de error (la usa la actualización automática). */
+    fun refreshQuietly() {
+        viewModelScope.launch { loadPackages(quiet = true) }
+    }
+
+    private suspend fun loadPackages(quiet: Boolean = false) {
         val ticket = ++loadTicket
-        _state.update { it.copy(loading = true) }
+        if (!quiet) _state.update { it.copy(loading = true) }
         val current = _state.value
-        val response = attempt("No se pudieron cargar los paquetes") {
+        val response = attempt("No se pudieron cargar los paquetes", onError = { if (!quiet) showError(it) }) {
             api.getPackages(auth(), current.statusFilter, current.search.trim().ifEmpty { null })
         }
         if (ticket != loadTicket) return

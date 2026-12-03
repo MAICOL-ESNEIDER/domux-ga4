@@ -93,11 +93,23 @@ class VisitsViewModel : DomuxViewModel() {
         }
     }
 
-    private suspend fun loadVisits(page: Int, append: Boolean = false) {
+    /**
+     * Pone las visitas al día sin barra de carga ni avisos de error (la usa la actualización automática).
+     * Si la persona ya bajó a otras páginas con «Ver más», no se toca la lista para no hacerle perder el sitio.
+     */
+    fun refreshQuietly() {
+        viewModelScope.launch {
+            if (_state.value.page.page <= 1) loadVisits(1, quiet = true)
+            if (Session.isAdmin || Session.isGuard) loadExpected(quiet = true)
+            if (Session.isResident) loadQrPasses(quiet = true)
+        }
+    }
+
+    private suspend fun loadVisits(page: Int, append: Boolean = false, quiet: Boolean = false) {
         val ticket = ++loadTicket
-        _state.update { it.copy(loading = !append, loadingMore = append) }
+        if (!quiet) _state.update { it.copy(loading = !append, loadingMore = append) }
         val current = _state.value
-        val response = attempt("No se pudieron cargar las visitas") {
+        val response = attempt("No se pudieron cargar las visitas", onError = { if (!quiet) showError(it) }) {
             api.getVisits(
                 auth(),
                 search = current.search.trim().ifEmpty { null },
@@ -203,8 +215,11 @@ class VisitsViewModel : DomuxViewModel() {
         }
     }
 
-    private suspend fun loadExpected() {
-        val response = attempt("No se pudieron cargar los técnicos esperados") { api.getExpectedUnitVisits(auth()) } ?: return
+    private suspend fun loadExpected(quiet: Boolean = false) {
+        val response = attempt(
+            "No se pudieron cargar los técnicos esperados",
+            onError = { if (!quiet) showError(it) }
+        ) { api.getExpectedUnitVisits(auth()) } ?: return
         _state.update { it.copy(expected = response.body()?.visits.orEmpty()) }
     }
 
@@ -283,8 +298,11 @@ class VisitsViewModel : DomuxViewModel() {
 
     // --- Códigos QR del residente (HU-027 y HU-033) ------------------------------
 
-    private suspend fun loadQrPasses() {
-        val response = attempt("No se pudieron cargar los códigos QR") { api.getVisitQrPasses(auth()) } ?: return
+    private suspend fun loadQrPasses(quiet: Boolean = false) {
+        val response = attempt(
+            "No se pudieron cargar los códigos QR",
+            onError = { if (!quiet) showError(it) }
+        ) { api.getVisitQrPasses(auth()) } ?: return
         val passes = response.body()?.qrPasses.orEmpty()
         _state.update { old ->
             // Si el QR que se está mostrando sigue en la lista, se muestra su versión nueva.

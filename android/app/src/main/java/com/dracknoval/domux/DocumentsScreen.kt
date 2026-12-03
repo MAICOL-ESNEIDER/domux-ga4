@@ -59,6 +59,7 @@ fun DocumentsScreen(navController: NavController, viewModel: DocumentsViewModel 
                 DomuxMessageBanner(state.message, state.messageIsError) { viewModel.dismissMessage() }
             }
             OnScreenRefresh { viewModel.refresh() }
+            OnScreenAutoRefresh { viewModel.refreshQuietly() }
             if (state.loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             LazyColumn(
                 modifier = Modifier
