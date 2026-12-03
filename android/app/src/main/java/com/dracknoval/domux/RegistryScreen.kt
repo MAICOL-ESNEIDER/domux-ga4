@@ -82,14 +82,14 @@ fun RegistryScreen(
     }
     // El residente también ve «Mis paquetes» y «Mis visitas y mi QR» como pantallas separadas.
     val residentOnPackages = initialTab != "visitas" && initialTab != "qr"
-    // Cambio de guardia con PIN (HU-010): guardName es quien tiene el turno ahora.
-    var showGuardShift by remember { mutableStateOf(false) }
-    var guardName by remember { mutableStateOf(Session.userName.orEmpty()) }
+    // El cambio de guardia (HU-010) ya no está aquí: solo se hace desde el inicio de Portería.
     // Ventanas que esta pantalla abre: entrada, salida y salida por QR de una visita.
     var pendingEntry by remember { mutableStateOf<Visit?>(null) }
     var pendingExit by remember { mutableStateOf<Visit?>(null) }
     var pendingQrExit by remember { mutableStateOf<Visit?>(null) }
     var confirmation by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    // Si el buscador y los filtros de la lista de visitas están plegados, también se esconde el botón de escanear.
+    var visitsBarExpanded by remember { mutableStateOf(true) }
 
     // Escáner del código de entrega de un paquete (HU-048) y del QR de visitas.
     val packageScanner = rememberLauncherForActivityResult(ScanContract()) { result ->
@@ -171,7 +171,7 @@ fun RegistryScreen(
             }
             // El botón de escanear solo va en la lista de visitas: en paquetes la lista ya trae el suyo,
             // y en «Ingreso por QR» y en los formularios de registro estorbaría.
-            if (Session.isGuard && tab == 2) {
+            if (Session.isGuard && tab == 2 && visitsBarExpanded) {
                 OutlinedButton(
                     onClick = { launchAnyScanner() },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
@@ -182,19 +182,6 @@ fun RegistryScreen(
             }
             if (visits.message.isNotBlank()) {
                 DomuxMessageBanner(visits.message, visits.messageIsError) { visitsVm.dismissMessage() }
-            }
-            if (Session.isGuard && (tab == 0 || tab == 2)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        "Guardia en turno: $guardName",
-                        modifier = Modifier.weight(1f),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    TextButton(onClick = { showGuardShift = true }) { Text("Cambiar de guardia") }
-                }
             }
             if (packages.loading || visits.loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
 
@@ -269,7 +256,8 @@ fun RegistryScreen(
                     onRejectByCall = { visitsVm.rejectByCall(it) },
                     onEntry = { pendingEntry = it },
                     onExit = { pendingExit = it },
-                    initialSearch = visitSearch
+                    initialSearch = visitSearch,
+                    onBarExpandedChange = { visitsBarExpanded = it }
                 )
 
                 Session.isGuard && tab == 3 -> VisitRegistrationSection(
@@ -424,21 +412,6 @@ fun RegistryScreen(
                 selectedTab = 2
             },
             onDismiss = { visitsVm.dismissInsideAlert() }
-        )
-    }
-
-    if (showGuardShift) {
-        GuardShiftDialog(
-            onDismiss = { showGuardShift = false },
-            onShiftDone = { shiftMessage ->
-                showGuardShift = false
-                guardName = Session.userName.orEmpty()
-                packagesVm.showNotice(shiftMessage, isError = false)
-                // Lo que se vea desde ahora se pide con la sesión del guardia que entra.
-                packagesVm.refresh()
-                visitsVm.refresh()
-                visitsVm.checkVisitsInside()
-            }
         )
     }
 }

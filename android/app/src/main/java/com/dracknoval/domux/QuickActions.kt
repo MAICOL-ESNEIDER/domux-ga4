@@ -1,10 +1,11 @@
 package com.dracknoval.domux
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -15,7 +16,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -66,7 +70,7 @@ fun hasNewMenu(): Boolean = quickCreateItems().isNotEmpty()
 
 /**
  * La lupa de la barra de arriba (administración y portería): abre el buscador general.
- * El botón «+ Nuevo» ya no va arriba: es el círculo de abajo a la derecha, [DomuxNewButton].
+ * El botón «+ Nuevo» va aparte, a su derecha: [DomuxNewButton].
  */
 @Composable
 fun RowScope.DomuxQuickActions(navController: NavController, showSearch: Boolean = true) {
@@ -78,20 +82,35 @@ fun RowScope.DomuxQuickActions(navController: NavController, showSearch: Boolean
 }
 
 /**
- * «+ Nuevo» (todos los roles, como en la web): botón redondo abajo a la derecha que abre un menú
- * para crear algo sin pasar por el menú de abajo. El menú se abre hacia arriba de la bolita.
+ * «+ Nuevo» (todos los roles, como en la web): círculo azul en la barra de arriba, a la derecha,
+ * que abre un menú para crear algo sin pasar por el menú de abajo. Va arriba para no tapar los
+ * botones de las pantallas (Salir, Reservar...).
  */
 @Composable
-fun DomuxNewButton(navController: NavController) {
+fun RowScope.DomuxNewButton(navController: NavController) {
     var menuOpen by remember { mutableStateOf(false) }
     Box {
-        FloatingActionButton(
-            onClick = { menuOpen = true },
-            containerColor = DomuxColor.Primary,
-            contentColor = DomuxColor.Background,
-            modifier = Modifier.semantics { contentDescription = "Nuevo: crear algo" }
+        Box(
+            modifier = Modifier
+                .size(48.dp)
+                .clickable(role = Role.Button) { menuOpen = true }
+                .semantics { contentDescription = "Nuevo: crear algo" },
+            contentAlignment = Alignment.Center
         ) {
-            Icon(painterResource(R.drawable.ic_add), contentDescription = null, modifier = Modifier.size(26.dp))
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(DomuxColor.Primary),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    painterResource(R.drawable.ic_add),
+                    contentDescription = null,
+                    tint = DomuxColor.OnPrimary,
+                    modifier = Modifier.size(24.dp)
+                )
+            }
         }
         DropdownMenu(
             expanded = menuOpen,

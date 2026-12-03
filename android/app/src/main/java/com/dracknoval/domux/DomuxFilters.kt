@@ -35,6 +35,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
@@ -75,12 +76,16 @@ fun DomuxSearchFilterBar(
     searchLabel: String = "Buscar",
     searchHint: String = "",
     sheetTitle: String = "Filtros",
+    // Avisa a la pantalla cuando el panel se pliega o se despliega: con el panel plegado, la
+    // pantalla también esconde los botones y avisos de arriba para que la lista ocupe todo.
+    onExpandedChange: (Boolean) -> Unit = {},
     filters: @Composable ColumnScope.() -> Unit
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     // El buscador y el botón «Filtros» se pliegan con la flechita: así la lista ocupa casi toda la
     // pantalla. Los filtros puestos siguen a la vista aunque esté plegado.
     var expanded by rememberSaveable { mutableStateOf(true) }
+    LaunchedEffect(expanded) { onExpandedChange(expanded) }
     Column(modifier = modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
         AnimatedVisibility(visible = expanded) {
             Row(
