@@ -1,6 +1,6 @@
 """Lista de espera de las zonas comunes y recordatorios de las reservas.
 
-Revision ID: 0036_lista_de_espera_y_recordatorios
+Revision ID: 0036_lista_de_espera
 Revises: 0035_nombre_y_archivo_del_qr
 Create Date: 2026-12-02 15:00:00.000000
 
@@ -9,7 +9,7 @@ from alembic import op
 import sqlalchemy as sa
 
 
-revision = '0036_lista_de_espera_y_recordatorios'
+revision = '0036_lista_de_espera'
 down_revision = '0035_nombre_y_archivo_del_qr'
 branch_labels = None
 depends_on = None
