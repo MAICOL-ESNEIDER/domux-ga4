@@ -4513,7 +4513,14 @@ paths:
               properties:
                 receivedBy:
                   type: string
-                  description: Nombre de quien recibe el paquete
+                  description: Nombre de quien recibe el paquete (opcional si receivedByOwner es true)
+                receivedByOwner:
+                  type: boolean
+                  description: true si lo recoge el propietario (nombre y documento opcionales); false si
+                    lo recoge otra persona (nombre y documento obligatorios)
+                receivedDocument:
+                  type: string
+                  description: Documento de quien recoge el paquete
                 pickupCode:
                   type: string
                   description: El QR o el PIN del código de entrega, si lo presentan
@@ -10391,6 +10398,11 @@ components:
       - isDeleted
       - deletedAt
       - deliveredTo
+      - deliveredToDocument
+      - deliveredToOwner
+      - remindersSent
+      - callResident
+      - residentPhone
       - deliveredByName
       - residentName
       - apartment
@@ -10493,6 +10505,25 @@ components:
           type: string
           description: Quién recibió el paquete
           nullable: true
+        deliveredToDocument:
+          type: string
+          description: Documento de quien recogió el paquete (puede faltar si lo recogió el propietario)
+          nullable: true
+        deliveredToOwner:
+          type: boolean
+          description: true si lo recogió el propietario; vacío en las entregas anteriores a este dato
+          nullable: true
+        remindersSent:
+          type: integer
+          description: Cuántos recordatorios se le han mandado al dueño (cada 8 horas durante 3 días, máximo 9)
+        callResident:
+          type: boolean
+          description: true cuando ya se le avisó al dueño todas las veces o el paquete está en rojo; la portería
+            debe llamarlo
+        residentPhone:
+          type: string
+          description: Teléfono del dueño, para llamarlo desde la portería
+          nullable: true
         deliveredByName:
           type: string
           description: Guardia que lo entregó
@@ -10531,6 +10562,8 @@ components:
       - createdAt
       - deliveredAt
       - deliveredTo
+      - deliveredToDocument
+      - deliveredToOwner
       - deliveredByName
       - registeredByName
       properties:
@@ -10594,6 +10627,12 @@ components:
           pattern: ^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$
         deliveredTo:
           type: string
+          nullable: true
+        deliveredToDocument:
+          type: string
+          nullable: true
+        deliveredToOwner:
+          type: boolean
           nullable: true
         deliveredByName:
           type: string

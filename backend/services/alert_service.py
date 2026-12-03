@@ -14,7 +14,7 @@ from datetime import timedelta
 from sqlalchemy import update
 
 from extensions import db
-from models import User, Visit, VisitorVehicleEntry
+from models import PACKAGE_REMINDER_HOURS, PACKAGE_REMINDER_MAX, PackageItem, User, Visit, VisitorVehicleEntry
 from services.notification_service import notify_user
 from services.unit_rules import current_rules
 from time_utils import to_colombia, utc_now
@@ -117,10 +117,70 @@ def alert_overdue_vehicles(now=None):
     return sent
 
 
+def _wait_text(hours):
+    """Cuánto lleva esperando un paquete: «8 horas», «1 día» o «2 días y 4 horas»."""
+    days, rest = divmod(hours, 24)
+    parts = []
+    if days:
+        parts.append(f"{days} día" if days == 1 else f"{days} días")
+    if rest or not days:
+        parts.append(f"{rest} hora" if rest == 1 else f"{rest} horas")
+    return " y ".join(parts)
+
+
+def alert_package_reminders(now=None):
+    """Le recuerda al dueño que su paquete sigue en portería: cada 8 horas durante 3 días (9 avisos).
+
+    Se cuenta desde que llegó a la portería (cuando se le avisó por primera vez) y se detiene solo cuando
+    el paquete se entrega, se archiva o ya se mandaron los 9. Si nadie abrió la app durante un rato, se manda
+    un solo aviso al volver, no varios juntos. Después del último, la portería lo ve en rojo y se le sugiere
+    llamar al residente. Devuelve cuántos avisos mandó. No hace commit: lo hace run_alerts.
+    """
+    now = now or utc_now()
+    step = timedelta(hours=PACKAGE_REMINDER_HOURS)
+    candidates = PackageItem.query.filter(
+        PackageItem.status == "pendiente",
+        PackageItem.is_deleted.is_(False),
+        PackageItem.for_unit.is_(False),
+        PackageItem.arrived_at.isnot(None),
+        PackageItem.arrived_at <= now - step,
+        PackageItem.reminders_sent < PACKAGE_REMINDER_MAX,
+    ).all()
+    sent = 0
+    for package in candidates:
+        due = min(PACKAGE_REMINDER_MAX, int((now - package.arrived_at) / step))
+        done = package.reminders_sent or 0
+        if due <= done or not package.resident or not package.resident.is_active:
+            continue
+        # Se marca con una sola instrucción que pregunta y marca a la vez: dos consultas a la vez no avisan doble.
+        claimed = db.session.execute(
+            update(PackageItem)
+            .where(PackageItem.id == package.id, PackageItem.reminders_sent == done, PackageItem.status == "pendiente")
+            .values(reminders_sent=due, last_reminder_at=now)
+            .execution_options(synchronize_session=False)
+        )
+        if claimed.rowcount != 1:
+            continue
+        hours = int((now - package.arrived_at).total_seconds() // 3600)
+        last = (
+            " Es el último recordatorio: si no puedes pasar, la portería te va a llamar."
+            if due == PACKAGE_REMINDER_MAX else ""
+        )
+        notify_user(
+            package.resident_id,
+            "Tu paquete sigue en portería",
+            f"Tu paquete ({package.description or 'sin descripción'}) lleva {_wait_text(hours)} esperándote. "
+            f"Pasa a recogerlo.{last}",
+            "package",
+        )
+        sent += 1
+    return sent
+
+
 def run_alerts(now=None):
     """Revisa todas las alertas pendientes y guarda los avisos; devuelve cuántos generó."""
     now = now or utc_now()
-    total = alert_overdue_vehicles(now) + alert_overstays(now)
+    total = alert_overdue_vehicles(now) + alert_overstays(now) + alert_package_reminders(now)
     if total:
         db.session.commit()
     return total

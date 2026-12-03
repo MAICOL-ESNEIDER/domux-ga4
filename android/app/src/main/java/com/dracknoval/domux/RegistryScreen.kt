@@ -364,7 +364,9 @@ fun RegistryScreen(
             target = target,
             busy = packages.busy,
             error = packages.message.takeIf { packages.messageIsError && it.isNotBlank() },
-            onConfirm = { receiver, pin -> packagesVm.deliver(target, receiver, pin) },
+            onConfirm = { receiver, pin, byOwner, document ->
+                packagesVm.deliver(target, receiver, pin, byOwner, document)
+            },
             onDismiss = { packagesVm.cancelDelivery() }
         )
     }

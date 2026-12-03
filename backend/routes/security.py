@@ -144,6 +144,8 @@ def get_packages():
     también los archivados.
     """
     _cleanup_expired_packages()
+    # Los recordatorios del paquete al dueño se revisan cuando alguien mira los paquetes (no hay reloj aparte).
+    run_alerts()
     user = g.current_user
     view = parse_view(request.args.get("view"))
     query = PackageItem.query.join(User, PackageItem.resident_id == User.id)
@@ -384,8 +386,26 @@ def deliver_package(pkg_id):
     receiver = data.get("receivedBy")
     if receiver is not None and not isinstance(receiver, str):
         return error_response(400, "El nombre de quien recibe debe ser texto.")
-    if not isinstance(receiver, str) or not receiver.strip():
-        return error_response(400, "Escribe el nombre de quien recibe el paquete.")
+    document = data.get("receivedDocument")
+    if document is not None and not isinstance(document, str):
+        return error_response(400, "El documento de quien recibe debe ser texto.")
+    document = (document or "").strip() or None
+    if document is not None and len(document) > 30:
+        return error_response(400, "El documento de quien recibe es demasiado largo.")
+    # «receivedByOwner» llega desde la pantalla nueva de entrega. Si lo recoge el propietario, el
+    # nombre y el documento son opcionales; si lo recoge otra persona, los dos son obligatorios.
+    # Sin ese dato (versiones anteriores de la app) se pide el nombre, como siempre.
+    by_owner = data.get("receivedByOwner")
+    if by_owner is not None and not isinstance(by_owner, bool):
+        return error_response(400, "Indica si lo recoge el propietario (sí o no).")
+    if by_owner is True:
+        owner_name = package.resident.full_name if package.resident else ""
+        receiver = (receiver or "").strip() or owner_name or "Propietario"
+    else:
+        if not isinstance(receiver, str) or not receiver.strip():
+            return error_response(400, "Escribe el nombre de quien recibe el paquete.")
+        if by_owner is False and document is None:
+            return error_response(400, "Escribe el documento de quien recoge el paquete.")
     pickup_code = data.get("pickupCode")
     if package.status != "entregado":
         # Con código (QR o PIN) se valida antes de entregar; sin él, el guardia entrega
@@ -397,6 +417,8 @@ def deliver_package(pkg_id):
         package.status = "entregado"
         package.delivered_at = utc_now()
         package.delivered_to = receiver.strip()
+        package.delivered_to_document = document
+        package.delivered_to_owner = by_owner
         package.delivered_by_id = g.current_user.id
         with_code = " con tu código de entrega" if pickup_code is not None else ""
         notify_user(

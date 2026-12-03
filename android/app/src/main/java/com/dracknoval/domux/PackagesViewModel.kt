@@ -208,18 +208,31 @@ class PackagesViewModel : DomuxViewModel() {
     }
 
     /** Registra la entrega. pickupCode es el PIN escrito o el QR leído; va vacío si recoge su dueño. */
-    fun deliver(target: DeliveryTarget, receivedBy: String, pin: String) {
+    fun deliver(
+        target: DeliveryTarget,
+        receivedBy: String,
+        pin: String,
+        byOwner: Boolean,
+        document: String
+    ) {
         viewModelScope.launch {
             val code = target.scannedCode ?: pin.trim().ifEmpty { null }
             val response = withBusy {
                 attempt("No se pudo entregar el paquete") {
                     api.deliverPackage(
-                        auth(), target.item.id, DeliverPackageRequest(receivedBy.trim(), code)
+                        auth(),
+                        target.item.id,
+                        DeliverPackageRequest(
+                            receivedBy = receivedBy.trim(),
+                            pickupCode = code,
+                            receivedByOwner = byOwner,
+                            receivedDocument = document.trim().ifEmpty { null }
+                        )
                     )
                 }
             } ?: return@launch
             _state.update { it.copy(delivery = null) }
-            showSuccess(response.body()?.message ?: "Paquete entregado a ${receivedBy.trim()}.")
+            showSuccess(response.body()?.message ?: "Paquete entregado.")
             loadPackages()
         }
     }
