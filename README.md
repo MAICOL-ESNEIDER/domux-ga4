@@ -1,199 +1,162 @@
-# DOMUX — Residential Security OS (Proyecto Final GA4 - SENA ADSO)
+# DOMUX — Gestión de unidades residenciales (Proyecto Final GA4 - SENA ADSO)
 
 ![Python](https://img.shields.io/badge/Python-3.11+-3776AB?style=for-the-badge&logo=python&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-REST_API-000000?style=for-the-badge&logo=flask&logoColor=white)
-![SQLAlchemy](https://img.shields.io/badge/SQLAlchemy-ORM-D71F00?style=for-the-badge&logo=sqlalchemy&logoColor=white)
 ![Kotlin](https://img.shields.io/badge/Kotlin-1.9.24-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white)
 ![Jetpack Compose](https://img.shields.io/badge/Jetpack_Compose-Material_3-4285F4?style=for-the-badge&logo=jetpackcompose&logoColor=white)
-![SQLite & PostgreSQL](https://img.shields.io/badge/DB-SQLite_%7C_PostgreSQL-336791?style=for-the-badge&logo=postgresql&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/DB-PostgreSQL-336791?style=for-the-badge&logo=postgresql&logoColor=white)
 
-Sistema integral de operación, seguridad y administración para unidades residenciales (**Residential Security OS**), desarrollado como proyecto final (**GA4**) del programa **Análisis y Desarrollo de Software (ADSO) — SENA CTMA (Ficha 3223873)**.
+**DOMUX** es un sistema para que la administración, la portería y los residentes de una unidad residencial lleven en un solo lugar las visitas, los vehículos, los paquetes, los comunicados, las PQRS (peticiones, quejas, reclamos y sugerencias) y las reservas de zonas comunes.
 
-El ecosistema está construido bajo una **Arquitectura Cliente-Servidor** que conecta una aplicación nativa Android en **Kotlin + Jetpack Compose** (estética *Dark SaaS / Bento Grid*) con un backend RESTful propio en **Python / Flask + SQLAlchemy**, evolucionando las bases de las guías GA1–GA3 hacia un entorno de nivel productivo con control de acceso basado en roles (**RBAC**), migraciones automáticas, notificaciones híbridas (FCM + Polling local), pases QR de acceso y ciclo de vida automatizado de paquetería.
+Es el proyecto final (**GA4**) del programa **Tecnología en Análisis y Desarrollo de Software (ADSO)** del SENA, Centro de Tecnología de la Manufactura Avanzada (CTMA), Medellín, ficha 3223873.
 
-## 1. Qué hace la aplicación (Roles y Capacidades)
+**Contenido:**
+[Problema y solución](#problema-y-solución) ·
+[Qué incluye](#qué-incluye) ·
+[Tecnologías](#tecnologías) ·
+[Producción](#producción) ·
+[Ejecución en local](#ejecución-en-local) ·
+[Pruebas](#pruebas) ·
+[Estructura](#estructura-del-repositorio) ·
+[Autores](#autores) ·
+[Licencia](#licencia) ·
+[Más información](#más-información)
 
-Tres roles operativos bajo un único flujo de autenticación con sesión cifrada en **Android KeyStore (`AES/GCM/NoPadding`)**:
+## Problema y solución
 
-| Rol | Capacidades Principales en el Sistema |
+**Problema.** La unidad no tiene una herramienta digital única: la portería, los comunicados, las PQRS, las reservas y la paquetería se llevan por separado, en papel, cuadernos o chats. Por eso los registros de portería se pierden, los avisos oficiales se mezclan con otros mensajes, las PQRS no tienen seguimiento, las reservas se cruzan y no hay un registro confiable de paquetes ni de parqueaderos de visitantes.
+
+**Solución.** DOMUX reúne esos procesos en un servidor propio, una app Android y una web de administración. No pide hardware nuevo: usa los celulares de los residentes y la tablet o el celular de la portería.
+
+## Qué incluye
+
+| Pieza | Qué es | Carpeta |
+| :--- | :--- | :--- |
+| **App Android** | La usan la administración, la portería y los residentes. Hecha en Kotlin con Jetpack Compose. | `android/` |
+| **Servidor (API)** | Guarda los datos y aplica las reglas. Hecho en Python con Flask. | `backend/` |
+| **Web de administración** | Páginas para la administración, servidas por el mismo servidor. | `backend/web/` |
+
+Tres roles, cada uno ve solo lo suyo:
+
+- **Administración:** gestiona cuentas, la estructura de la unidad, comunicados, PQRS, reservas y consulta lo que pasa en portería.
+- **Residente:** lee comunicados, radica PQRS, reserva zonas comunes, ve sus paquetes, autoriza visitantes y crea códigos QR de acceso.
+- **Portería:** registra visitantes, vehículos y paquetes, y escanea los códigos QR.
+
+## Tecnologías
+
+| Parte | Tecnología |
 | :--- | :--- |
-| **Administrador (`ADMIN`)** | Superpermisos sobre todos los módulos · Crear, editar e inhabilitar usuarios · Filtros demográficos avanzados · Restablecer contraseñas con doble confirmación · Gestionar la ficha integral del hogar (habitantes, mascotas, vehículos, parqueadero y cuarto útil) · Publicar y eliminar anuncios con adjuntos multimedia · Responder PQRS individualmente o por lotes · Aprobar, rechazar o cancelar reservas · Control completo de portería (paquetes, papelera y visitas). |
-| **Residente (`RESIDENT`)** | Consultar anuncios de la unidad · Crear PQRS, conversar en el hilo de seguimiento y calificar la satisfacción (1 a 5) · Consultar disponibilidad en tiempo real, reservar y cancelar zonas comunes · Ver sus paquetes (por llegar, en portería, entregados) · Autorizar o rechazar visitantes desde la app · Generar y revocar códigos QR temporales para visitas · Actualizar datos de contacto y consultar la ficha de su vivienda. |
-| **Guardia (`GUARD`)** | Registrar paquetes (en portería o por llegar) con evidencia multimedia y llamada directa al residente · Marcar entregas registrando quién recibe · Gestionar la papelera de paquetes (restauración y borrado) · Registrar ingresos y salidas de visitantes, domiciliarios y contratistas · Autorizar visitas por verificación telefónica · Escanear e inspeccionar códigos QR de acceso con cámara. |
+| Servidor | Python 3.11 · Flask · SQLAlchemy y Alembic (migraciones) · PyJWT · gunicorn |
+| Web de administración | Plantillas Jinja2 · openpyxl (archivos de Excel) |
+| Base de datos | PostgreSQL 18 en producción · SQLite para pruebas rápidas |
+| Avisos al celular | Firebase Cloud Messaging |
+| App Android | Kotlin 1.9 · Jetpack Compose con Material 3 · Retrofit · ZXing (códigos QR) · `minSdk` 24 (Android 7.0) |
+| Calidad | `unittest` · coverage · Ruff · pip-audit · GitHub Actions |
 
-### Seguridad en Doble Capa (RBAC)
+Las versiones exactas están en [`backend/requirements.txt`](backend/requirements.txt) y en [`android/app/build.gradle.kts`](android/app/build.gradle.kts).
 
-Cada operación está protegida en **dos niveles**:
+## Producción
 
-1. **Capa de Presentación (Android):** El `DomuxScreenScaffold`, el menú lateral (`ModalNavigationDrawer`) y las pestañas (`DomuxSectionTabs`) adaptan dinámicamente las vistas según `Session.isAdmin`, `Session.isResident` y `Session.isGuard`.
-2. **Capa de Servidor (Flask):** Todos los endpoints validan el token JWT (`@token_required`) y los permisos del rol (`@role_required`). Cualquier intento de invocación directa sin privilegios retorna `403 Forbidden`.
+DOMUX corre en **Render** (servicio web y base de datos PostgreSQL en la nube). Todo está descrito en [`render.yaml`](render.yaml).
 
-## 2. Arquitectura del Proyecto y Estructura del Repositorio
+| Dato | Valor |
+| :--- | :--- |
+| Dirección del servidor | `https://domux-ga4.onrender.com/` |
+| Descarga de la app | `https://domux-ga4.onrender.com/descargar` |
+| Revisión de salud | `https://domux-ga4.onrender.com/api/health` |
+| Rama que se despliega | `release/v1.0-reducida` |
+| Servicio | Servicio web `domux-ga4` (Python 3.11.9, `gunicorn app:app`) |
+| Base de datos | PostgreSQL 18 (`domux-db-reducida`), sin acceso desde fuera de Render |
 
-### Arquitectura Técnica
+**Cómo se despliega.** Cada cambio que se une a `release/v1.0-reducida` se publica solo en Render. Antes, el pipeline de GitHub Actions ya probó el servidor (en SQLite y en PostgreSQL), revisó las librerías y armó la app. Para crear el servicio desde cero: en el panel de Render, **New + › Blueprint** y elegir este repositorio.
 
-* **Backend (`Python / Flask` — Arquitectura en Capas):**
-  * **Fábrica de Aplicación y Migraciones (`app.py`):** Inicialización modular, validación global contra campos vacíos (`@app.before_request`) y motor de migraciones automáticas en caliente compatible con **SQLite** y **PostgreSQL**.
-  * **Capa de Enrutamiento (`routes/`):** Blueprints desacoplados por dominio (`auth.py`, `admin.py`, `community.py`, `security.py`).
-  * **Capa de Servicios (`services/`):** Lógica de negocio aislada para disponibilidad/conflictos de reservas (`reservation_service.py`) y despacho transaccional de notificaciones (`notification_service.py`).
-  * **Capa de Dominio y Persistencia (`models.py`, `validators.py`, `auth.py`, `errors.py`):** Modelos relacionales SQLAlchemy, serializadores JSON camelCase para Android, expresiones regulares de validación (contraseñas fuertes, placas colombianas, fechas ISO) y manejo centralizado de errores HTTP.
-* **Frontend (`Android / Kotlin` — MVVM + UI Declarativa):**
-  * **Interfaz de Usuario (`Jetpack Compose + Material 3`):** Sistema de diseño propio (*Dark SaaS / Bento Grid*) centralizado en `DomuxComponents.kt` (`DomuxScreenScaffold` con `TopAppBar` y botón de retorno, `ModalNavigationDrawer` o menú hamburguesa, `DomuxSectionTabs`, `DomuxFeedbackBanner` semántico en verde/rojo y buscador autocompletable `DomuxResidentSearchField`).
-  * **Capa de Datos y Red (`data/`):** Cliente HTTP singleton con Retrofit (`RetrofitClient.kt`, `ApiService.kt`, `Models.kt`), persistencia cifrada de sesión (`Session.kt`) y registro de dispositivos push (`PushRegistration.kt`).
+**Variables de entorno de producción.** Se escriben en el panel de Render, nunca en el repositorio:
 
-### Árbol de Directorios
+| Variable | Para qué sirve |
+| :--- | :--- |
+| `JWT_SECRET` | Clave que firma los tokens de sesión. Render la genera sola. |
+| `DATABASE_URL` | Dirección de la base de datos. Render la conecta sola. |
+| `SEED_ADMIN_PASSWORD`, `SEED_GUARD_PASSWORD`, `SEED_RESIDENT_PASSWORD` | Contraseñas de las cuentas iniciales de cada rol. |
+| `FIREBASE_SERVICE_ACCOUNT_JSON` | Cuenta de servicio de Firebase, para los avisos al celular. Sin ella el servidor funciona, sin avisos. |
 
-```text
-├── Documentacion_Proyecto_ADSO/     → Gobierno y artefactos documentales SENA ADSO
-│   ├── 00_Gobierno_Documental/      → Arquitectura documental e Índice Maestro
-│   ├── 01_Inicio_y_Planeacion/      → Formulación, constitución y gestión del proyecto
-│   ├── 02_Requisitos/               → Alcance, Backlog de HU, Casos de Uso y Trazabilidad
-│   ├── 03_Diseno/                   → Diseño UX/UI, Arquitectura de Datos y Diseño Técnico
-│   ├── 04_Calidad/                  → Plan de Calidad, Pruebas y Aceptación
-│   ├── 05_Manuales/                 → Manual Técnico/Operación y Manual de Usuario
-│   ├── 06_Cierre/                   → Informe de Cierre y Entrega
-│   ├── 07_Evaluacion/               → Rúbrica Integral, Lista de Chequeo y Sustentación
-│   └── 08_Repositorio/              → Guía de Estructura y Evidencias
-├── android/                         → Proyecto nativo de Android Studio (Kotlin / Compose)
-│   └── app/src/main/java/com/dracknoval/domux/
-│       ├── data/                    → ApiService.kt, Models.kt, RetrofitClient.kt, Session.kt
-│       ├── ui/theme/                → Paleta Dark SaaS, tipografía y tema Material 3
-│       ├── DomuxComponents.kt       → Scaffold global, Drawer, Tabs, Banners y Buscador
-│       └── *Screen.kt               → Pantallas modulares por dominio de negocio
-├── backend/                         → API REST en Python / Flask
-│   ├── routes/                      → Blueprints: auth.py, admin.py, community.py, security.py
-│   ├── services/                    → notification_service.py y reservation_service.py
-│   ├── tests/                       → Suite automatizada de pruebas de integración (unittest)
-│   ├── app.py                       → Punto de entrada, configuración y migraciones SQL
-│   ├── models.py                    → Modelos SQLAlchemy y serializadores JSON
-│   ├── validators.py                → Reglas de validación de negocio y formatos
-│   ├── auth.py                      → Generación/verificación JWT y decoradores RBAC
-│   ├── errors.py                    → Manejadores globales de excepciones HTTP
-│   ├── logging_config.py            → Auditoría de peticiones en consola del servidor
-│   └── seed.py                      → Datos iniciales de prueba (usuarios, zonas, paquetes)
-└── render.yaml                      → Blueprint IaC para despliegue en la nube (Render)
-```
+La lista completa de variables está en [`backend/.env.example`](backend/.env.example).
 
-## 3. Levantar el Backend en Local
+**App Android de producción.** La variante `prod` se conecta al servidor de Render. El pipeline arma su APK en cada cambio y se baja desde la pestaña **Actions** de GitHub (dura 14 días), o desde `/descargar`.
+
+**Copias de seguridad.** El proyecto trae programas para copiar la base de PostgreSQL (se conservan las últimas 7) y para restaurarla. Cómo usarlos: [`backend/scripts/LEEME.md`](backend/scripts/LEEME.md).
+
+**Seguridad.** Sesión con token JWT de 7 días, guardado cifrado en el celular. Cada ruta del servidor revisa el rol de quien la llama. El inicio de sesión se bloquea 15 minutos tras 5 intentos fallidos. Las claves nunca se suben a GitHub.
+
+**Documentos legales.** La política de datos, los términos y los demás se leen sin iniciar sesión, y cada persona los acepta la primera vez que entra. Hoy son borradores de demostración que todavía no revisó una persona con conocimiento legal ([`backend/legal/LEEME.md`](backend/legal/LEEME.md)).
+
+## Ejecución en local
+
+Sirve para desarrollar y probar. Necesitas Python 3.11 o superior y, para la app, Android Studio con JDK 17.
+
+**Servidor.** En PowerShell (Windows; en Linux o macOS cambia el cuarto comando por `source venv/bin/activate`):
 
 ```powershell
-cd backend
+git clone https://github.com/MAICOL-ESNEIDER/domux-ga4.git
+cd domux-ga4/backend
 python -m venv venv
-# Windows (PowerShell):
 .\venv\Scripts\Activate.ps1
-# Linux / macOS:
-source venv/bin/activate
-
 pip install -r requirements.txt
+Copy-Item .env.example .env       # y escribe tus propios valores
 python app.py
 ```
 
-El servidor quedará escuchando en `http://localhost:5000/` (accesible desde el emulador Android mediante `http://10.0.2.2:5000/`). En su primer arranque crea automáticamente la base de datos `domux.db`, ejecuta las migraciones de esquema y siembra los siguientes usuarios de prueba:
+Queda en `http://localhost:5000/`. Sin configurar nada usa SQLite y crea cuentas de prueba; sus contraseñas quedan en `backend/instance/demo_credentials.txt` (ese archivo no se sube a GitHub).
 
-| Rol | Correo | Contraseña | Unidad Asignada |
-| :--- | :--- | :--- | :--- |
-| Administrador | `admin@domux.com` | `Admin123*` | Administración |
-| Guardia | `guardia@domux.com` | `Guardia123*` | Portería Principal |
-| Residente | `maria@domux.com` | `Residente123*` | Torre 1 Apto 101 |
-| Residente | `carlos@domux.com` | `Residente123*` | Torre 2 Apto 202 |
+**App Android.** Abre la carpeta `android/` con Android Studio, elige la variante `dev` en **Build Variants** y pulsa **Run**. En el emulador se conecta sola al servidor de tu computador; con un celular físico, escribe en `android/local.properties` la dirección del computador: `domux.dev.baseUrl=http://<IP-del-computador>:5000/`.
 
-### Ejecutar la Suite de Pruebas del Backend
+## Pruebas
+
+Desde `backend/`:
 
 ```powershell
-cd backend
 python -m unittest discover -s tests
 ```
 
-## 4. Abrir y Compilar la App Android
+Son más de 1.900 pruebas automáticas. Por defecto usan una base SQLite en memoria, así que no tocan ninguna base real. La app Android tiene sus pruebas en `android/app/src/test/`. En cada cambio, GitHub Actions ([`ci.yml`](.github/workflows/ci.yml)) corre las pruebas del servidor con cobertura mínima de 70 %, revisa el código y comprueba que la app compila.
 
-1. Abre Android Studio → **Open** → selecciona la carpeta `android/`.
-2. Espera la sincronización de Gradle.
-3. Selecciona la variante en **Build Variants**:
-   * `devDebug`: Conecta al backend local en `http://10.0.2.2:5000/`.
-   * `prodDebug`: Conecta al backend en la nube desplegado en Render.
-4. Para compilar o instalar por terminal:
+## Estructura del repositorio
 
-```powershell
-cd android
-.\gradlew.bat :app:assembleDevDebug
+```text
+.
+├── android/                      → App Android (Kotlin y Jetpack Compose)
+├── backend/                      → Servidor (API) y web de administración
+│   ├── routes/                   → Las rutas de la API, por tema
+│   ├── services/                 → Las reglas de negocio
+│   ├── web/                      → Web de administración (plantillas y estilos)
+│   ├── migrations/               → Cambios de la base de datos, en orden (Alembic)
+│   ├── legal/                    → Textos de los documentos legales
+│   ├── scripts/                  → Copias de seguridad y restauración
+│   └── tests/                    → Pruebas automáticas
+├── docs/                         → Documentos técnicos (contrato de la API, decisiones, pruebas)
+├── Documentacion_Proyecto_ADSO/  → Documentación formal del proyecto (SENA ADSO)
+├── .github/workflows/ci.yml      → Pipeline de pruebas y armado de la app
+└── render.yaml                   → Descripción del servidor en Render
 ```
 
-## 5. Despliegue en la Nube (Render)
+## Autores
 
-Conecta el repositorio en Render (**New +** → **Blueprint**). Render detecta automáticamente `render.yaml` y aprovisiona el servicio web `domux-backend` junto con la base de datos PostgreSQL `domux-db`. `app.py` normaliza automáticamente las cadenas `postgres://` a `postgresql://` para compatibilidad con SQLAlchemy y ejecuta las migraciones de columnas al iniciar.
-
-## 6. Contrato de la API REST (Endpoints Principales)
-
-Todas las rutas protegidas requieren el encabezado `Authorization: Bearer <token>`.
-
-| Módulo | Método y Ruta | Roles Permitidos | Descripción |
-| :--- | :--- | :--- | :--- |
-| Auth | `POST /api/auth/login` | Público | Autenticación y emisión de token JWT. |
-| Auth | `GET /api/auth/session` | Autenticado | Valida la sesión activa y retorna el perfil. |
-| Usuarios | `GET /api/users` | ADMIN | Directorio paginado con filtros demográficos. |
-| Usuarios | `POST /api/users` | ADMIN | Creación de usuarios con validación de datos. |
-| Usuarios | `PUT /api/users/<id>` | ADMIN | Edición de usuario, rol, unidad y estado activo. |
-| Usuarios | `PUT /api/users/<id>/password` | ADMIN | Restablecimiento seguro de contraseña. |
-| Residentes | `GET /api/residents` | ADMIN, GUARD | Búsqueda rápida por nombre completo o apto. |
-| Unidades | `GET / PUT /api/admin/units` | ADMIN | Consulta y guardado de la ficha del hogar. |
-| Perfil | `GET / PUT /api/profile` | RESIDENT | Consulta y actualización de datos de contacto. |
-| Censo | `GET /api/admin/census-template` | ADMIN | Descarga la plantilla Excel para importar residentes y datos de sus unidades. |
-| Censo | `POST /api/admin/import-census` | ADMIN | Importa o actualiza residentes desde `.xlsx` o `.csv` codificado en base64. |
-| Archivo legal | `GET /api/admin/export/legal-report` | ADMIN | Exporta PQRS, conversaciones, reservas y auditoría en un libro Excel. |
-| Archivo legal | `POST /api/admin/archive-history` | ADMIN | Archiva PQRS resueltas y reservas históricas y genera el respaldo Excel. |
-| Anuncios | `GET / POST / DELETE /api/announcements` | Todos (GET), ADMIN (POST/DELETE) | Tablón de comunicados con soporte multimedia. |
-| PQRS | `GET / POST /api/pqrs` | ADMIN, RESIDENT | Listado filtrado y radicación de solicitudes. |
-| PQRS | `PUT /api/pqrs/<id>/respond` | ADMIN | Respuesta administrativa y cambio de estado. |
-| PQRS | `POST /api/pqrs/batch/respond` | ADMIN | Respuesta masiva por lotes de igual categoría. |
-| PQRS | `POST /api/pqrs/<id>/messages` | RESIDENT | Seguimiento conversacional y reapertura. |
-| PQRS | `PUT /api/pqrs/<id>/satisfaction` | RESIDENT | Calificación de satisfacción (1 a 5 estrellas). |
-| Reservas | `GET / POST /api/reservations` | ADMIN, RESIDENT | Historial y creación de reservas de zonas. |
-| Reservas | `GET /api/reservations/availability` | Autenticado | Consulta de franjas horarias libres/ocupadas. |
-| Reservas | `GET /api/reservations/calendar` | Autenticado | Fechas bloqueadas por ocupación total del mes. |
-| Reservas | `PUT /api/reservations/<id>/status` | ADMIN | Aprobación o rechazo de reservas pendientes. |
-| Reservas | `PUT /api/reservations/<id>/cancel` | ADMIN, RESIDENT | Cancelación de reservas activas o aprobadas. |
-| Paquetes | `GET / POST /api/packages` | ADMIN, GUARD, RESIDENT (GET) | Consulta con filtros y registro (pendiente/por_llegar). |
-| Paquetes | `PUT /api/packages/<id>/status` | ADMIN, GUARD | Recepción en portería de paquetes por llegar. |
-| Paquetes | `PUT /api/packages/<id>/deliver` | ADMIN, GUARD | Registro de entrega con nombre de receptor. |
-| Paquetes | `DELETE /api/packages/<id>` | ADMIN, GUARD | Envío a papelera o eliminación definitiva (`?force=true`). |
-| Paquetes | `PUT /api/packages/<id>/restore` | ADMIN, GUARD | Restauración de paquetes desde la papelera. |
-| Visitas | `GET / POST /api/visits` | ADMIN, GUARD, RESIDENT (GET) | Historial y registro en portería con foto/documento. |
-| Visitas | `PUT /api/visits/<id>/decision` | RESIDENT | Autorización o rechazo de ingreso desde la app. |
-| Visitas | `PUT /api/visits/<id>/authorize-call` | GUARD | Autorización de ingreso respaldada por llamada. |
-| Visitas | `POST /api/visits/<id>/entry` y `/exit` | GUARD | Control de entrada, salida temporal o definitiva. |
-| Pases QR | `GET / POST / PUT /api/visits/qr-passes` | RESIDENT | Creación, consulta y revocación de pases QR. |
-| Pases QR | `GET / POST /api/visits/qr/<token>/*` | GUARD | Inspección de QR, vinculación, entrada y salida. |
-| Alertas | `GET / PUT /api/notifications` | Autenticado | Bandeja de notificaciones y marcado de lectura. |
-
-## 7. Mapeo con la Arquitectura GA1–GA3 y Evolución en GA4
-
-| Componente Base (GA1–GA3) | Implementación y Evolución en DOMUX (GA4) |
+| Integrante | Rol en el proyecto |
 | :--- | :--- |
-| `data/Models.kt` | `android/.../data/Models.kt` con modelos completos de dominio, papelera, QR y unidades. |
-| `data/ApiService.kt` | `android/.../data/ApiService.kt` con soporte completo para los flujos RESTful del proyecto. |
-| `data/RetrofitClient.kt` | `android/.../data/RetrofitClient.kt` configurado dinámicamente por variante (`BuildConfig.BASE_URL`). |
-| `data/Session.kt` | `android/.../data/Session.kt` con 3 roles (ADMIN, RESIDENT, GUARD) y cifrado AES/GCM en Android KeyStore. |
-| `MainActivity.kt` (NavHost) | `android/.../MainActivity.kt` integrado con `DomuxScreenScaffold`, `ModalNavigationDrawer` y deep-linking de notificaciones. |
-| Backend Flask académico | `backend/app.py` estructurado en capas (`routes/`, `services/`, `models.py`, `validators.py`) y cubierto por 56 tests automatizados. |
+| Maicol Esneider Posada Callejas | Líder del proyecto, Scrum Master y líder técnico |
+| Sebastián Lein Castro Grajales | Product Owner, analista y responsable de UX/UI |
+| Nicolás Muñoz Hernández | Responsable de calidad y apoyo en UX/UI |
 
-## 8. Gobierno Documental SENA ADSO
+Para trabajar en el repositorio, lee [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
-Toda la documentación formal del proyecto exigida por la metodología del programa ADSO se encuentra organizada en la carpeta raíz `Documentacion_Proyecto_ADSO/`, distribuida en 9 fases: `00_Gobierno_Documental` · `01_Inicio_y_Planeacion` · `02_Requisitos` · `03_Diseno` · `04_Calidad` · `05_Manuales` · `06_Cierre` · `07_Evaluacion` · `08_Repositorio`.
+## Licencia
 
----
+**Todos los derechos reservados** © 2026 Maicol Esneider Posada Callejas, Sebastián Lein Castro Grajales y Nicolás Muñoz Hernández. Que el código se pueda ver en GitHub no autoriza a usarlo, copiarlo ni distribuirlo sin permiso de los tres autores. Texto completo en [`LICENSE`](LICENSE). Las librerías de terceros conservan sus licencias, listadas en [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md).
 
-### Paso Final: Subir la Estructura Documental y el Nuevo README (GitFlow)
+## Más información
 
-Una vez que tu agente de VS Code actualice el archivo `README.md`, puedes pedirle al mismo agente (o ejecutar tú mismo en la terminal) este bloque para registrar ambos cambios de forma limpia sin tocar `android/gradle.properties`:
-
-```powershell
-# 1. Revisar qué archivos van a entrar (solo Documentacion_Proyecto_ADSO/ y README.md)
-git add Documentacion_Proyecto_ADSO/ README.md
-git status --short
-
-# 2. Crear el commit convencional de documentación
-git commit -m "docs(adso): add SENA ADSO documentation tree and update executive README"
-
-# 3. Subir a tu rama actual en GitHub
-git push origin HEAD
-```
+- [Documentación formal del proyecto](Documentacion_Proyecto_ADSO/) (formulación, requisitos, diseño, calidad, manuales y cierre)
+- [Contrato de la API](docs/api/) (OpenAPI)
+- [Registro de decisiones](docs/adr/registro-decisiones.md)
+- [Criterios de diseño por rol](docs/diseno/criterios-por-rol.md)
+- [Reporte de pruebas CIC-01](docs/testing/cic-01.md)
+- [Historial de cambios](CHANGELOG.md)
