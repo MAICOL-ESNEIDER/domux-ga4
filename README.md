@@ -117,7 +117,7 @@ Desde `backend/`:
 python -m unittest discover -s tests
 ```
 
-Son más de 1.900 pruebas automáticas. Por defecto usan una base SQLite en memoria, así que no tocan ninguna base real. La app Android tiene sus pruebas en `android/app/src/test/`. En cada cambio, GitHub Actions ([`ci.yml`](.github/workflows/ci.yml)) corre las pruebas del servidor con cobertura mínima de 70 %, revisa el código y comprueba que la app compila.
+pruebas automáticas. Por defecto usan una base SQLite en memoria, así que no tocan ninguna base real. La app Android tiene sus pruebas en `android/app/src/test/`. En cada cambio, GitHub Actions ([`ci.yml`](.github/workflows/ci.yml)) corre las pruebas del servidor con cobertura mínima de 70 %, revisa el código y comprueba que la app compila.
 
 ## Estructura del repositorio
 
